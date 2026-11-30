@@ -104,9 +104,9 @@ jobs:
               :
             elif [ "$(printf '%s\n0.5.0\n' "$version" | sort -V | head -1)" = 0.5.0 ]; then
               # Published to crates.io from 0.5.0: the same source as the tag.
-              cargo install --locked pubrel --version "$version"
+              cargo install --locked --config "$SIMD" pubrel --version "$version"
             else
-              cargo install --locked --git https://github.com/Sustenaut/pubrel --tag "$INPUT_PUBREL" pubrel
+              cargo install --locked --config "$SIMD" --git https://github.com/Sustenaut/pubrel --tag "$INPUT_PUBREL" pubrel
             fi
           else
             cargo install --locked --path .
@@ -114,6 +114,10 @@ jobs:
           pubrel --version
         env:
           INPUT_PUBREL: ${{ inputs.pubrel-version }}
+          # curve25519-dalek without its AVX-512 backend (RUSTSEC-2026-0620), as
+          # .cargo/config.toml does here; a caller's checkout doesn't read that. A
+          # RUSTFLAGS the runner sets would replace it.
+          SIMD: 'target.''cfg(all(target_arch = "x86_64", target_pointer_width = "64"))''.rustflags = ["--cfg", "curve25519_dalek_backend=\"simd\""]'
       - if: inputs.semver-checks-version != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
