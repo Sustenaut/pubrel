@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "release.yml takes the release app's client id: the secret RELEASE_APP_CLIENT_ID in place of RELEASE_APP_ID, passed to actions/create-github-app-token as client-id (app-id is deprecated); a caller that passes RELEASE_APP_ID passes RELEASE_APP_CLIENT_ID instead, which pubrules 0.51.0's sync writes from pubrel 0.9.0"
-}

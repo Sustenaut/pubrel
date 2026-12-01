@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.8.2 is released as v0.8.2 from commit 49540102b1e00a777230098513923fa9b5bbe0a5.",
+      "content": "pubrel 0.9.0 is released as v0.9.0 from commit 01508add2f06f4e1e6b68c4e3350e47992ab043a.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.8.2",
+            "0.9.0",
             "pubrel --version",
-            "pubrel 0.8.2",
-            "v0.8.2",
-            "49540102b1e00a777230098513923fa9b5bbe0a5"
+            "pubrel 0.9.0",
+            "v0.9.0",
+            "01508add2f06f4e1e6b68c4e3350e47992ab043a"
           ]
         ]
       },
-      "scope": "the published release v0.8.2 of pubrel",
+      "scope": "the published release v0.9.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "49540102b1e00a777230098513923fa9b5bbe0a5"
+          "revision": "01508add2f06f4e1e6b68c4e3350e47992ab043a"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.8.2 was released on 2026-11-19 from commit 49540102b1e00a777230098513923fa9b5bbe0a5 with these changes.",
+      "content": "pubrel 0.9.0 was released on 2026-12-01 from commit 01508add2f06f4e1e6b68c4e3350e47992ab043a with these changes.",
       "data": {
         "columns": [
           {
@@ -57,25 +57,33 @@
         ],
         "rows": [
           [
-            "fixed",
-            "prepare reaches a parent corpus.json names by a relative path from its worktree, through a link in the prepare's own folder; withdraw --unfinished touches only prepares' folders and the links they recorded, and clears a dead local prepare's claim by its recorded token; the worktree's links are excluded by exact path and never committed"
+            "internal",
+            "Move GitHub Actions to their latest releases"
+          ],
+          [
+            "changed",
+            "release.yml takes the release app's client id: the secret RELEASE_APP_CLIENT_ID in place of RELEASE_APP_ID, passed to actions/create-github-app-token as client-id (app-id is deprecated); a caller that passes RELEASE_APP_ID passes RELEASE_APP_CLIENT_ID instead, which pubrules 0.51.0's sync writes from pubrel 0.9.0"
+          ],
+          [
+            "security",
+            "builds in pubrel's repository and release.yml's installs leave out curve25519-dalek 5.0.0's AVX-512 backend (RUSTSEC-2026-0620): .cargo/config.toml and release.yml force its simd backend, unless RUSTFLAGS is set; a cargo install elsewhere leaves it out unless it turns avx512ifma and avx512vl on; deny.toml and OSV ignore that one advisory until 2026-12-14, and a scenario fails from that day"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.8.2 of pubrel",
+      "scope": "the published release v0.9.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "49540102b1e00a777230098513923fa9b5bbe0a5"
+          "revision": "01508add2f06f4e1e6b68c4e3350e47992ab043a"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.8.2 passed these security checks before release on 2026-11-19.",
+      "content": "pubrel 0.9.0 passed these security checks before release on 2026-12-01.",
       "data": {
         "columns": [
           {
@@ -113,22 +121,22 @@
             "check",
             "supply-chain report current",
             ".venv/bin/pubrules supply-chain --check pubrel",
-            "pubrules 0.45.1",
+            "pubrules 0.51.0",
             "SUPPLY-CHAIN.md current for pubrel"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.45.1",
-            "audit/pubrel-0.8.2.md: pubrel 0.8.2 audited on 2026-11-19 by pubrules audit prepare (pubrules 0.45.1), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
+            "pubrules 0.51.0",
+            "audit/pubrel-0.9.0.md: pubrel 0.9.0 audited on 2026-12-01 by pubrules audit prepare (pubrules 0.51.0), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "074ea9a7ed619f511b5b7374c7a97e98d1e98be4 (2026-11-19)"
+            "de4a3c7e9234de943aab02d2def9a317873c6dc4 (2026-12-01)"
           ],
           [
             "fact",
@@ -142,16 +150,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.8.2 of pubrel",
+      "scope": "the published release v0.9.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "49540102b1e00a777230098513923fa9b5bbe0a5"
+          "revision": "01508add2f06f4e1e6b68c4e3350e47992ab043a"
         }
       ]
     }
   },
-  "created": "2026-11-19T00:00:00Z",
+  "created": "2026-12-01T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
