@@ -1,7 +1,11 @@
 
 # cargo-vet audits file
 
-[audits]
+[[audits.curve25519-dalek]]
+who = "schryer <schryer@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "5.0.0 -> 5.1.0"
+notes = "Delta read by Claude, findings in Sustenaut/pubrel#121; not a cryptographer's review. Base 5.0.0 is exempt, not audited."
 
 [[trusted.itoa]]
 criteria = "safe-to-deploy"
