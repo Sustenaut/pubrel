@@ -410,7 +410,7 @@ release:
   with: { pubrel-version: vX.Y.Z }
   permissions: { contents: write }
   secrets:
-    RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
+    RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
     RELEASE_APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
 ```
 
