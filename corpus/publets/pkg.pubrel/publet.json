@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.9.0 is released as v0.9.0 from commit 01508add2f06f4e1e6b68c4e3350e47992ab043a.",
+      "content": "pubrel 0.9.1 is released as v0.9.1 from commit 1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.9.0",
+            "0.9.1",
             "pubrel --version",
-            "pubrel 0.9.0",
-            "v0.9.0",
-            "01508add2f06f4e1e6b68c4e3350e47992ab043a"
+            "pubrel 0.9.1",
+            "v0.9.1",
+            "1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34"
           ]
         ]
       },
-      "scope": "the published release v0.9.0 of pubrel",
+      "scope": "the published release v0.9.1 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "01508add2f06f4e1e6b68c4e3350e47992ab043a"
+          "revision": "1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.9.0 was released on 2026-12-01 from commit 01508add2f06f4e1e6b68c4e3350e47992ab043a with these changes.",
+      "content": "pubrel 0.9.1 was released on 2026-12-01 from commit 1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,33 +57,29 @@
         ],
         "rows": [
           [
-            "internal",
-            "Move GitHub Actions to their latest releases"
-          ],
-          [
-            "changed",
-            "release.yml takes the release app's client id: the secret RELEASE_APP_CLIENT_ID in place of RELEASE_APP_ID, passed to actions/create-github-app-token as client-id (app-id is deprecated); a caller that passes RELEASE_APP_ID passes RELEASE_APP_CLIENT_ID instead, which pubrules 0.51.0's sync writes from pubrel 0.9.0"
-          ],
-          [
             "security",
-            "builds in pubrel's repository and release.yml's installs leave out curve25519-dalek 5.0.0's AVX-512 backend (RUSTSEC-2026-0620): .cargo/config.toml and release.yml force its simd backend, unless RUSTFLAGS is set; a cargo install elsewhere leaves it out unless it turns avx512ifma and avx512vl on; deny.toml and OSV ignore that one advisory until 2026-12-14, and a scenario fails from that day"
+            "curve25519-dalek moves from 5.0.0 to 5.1.0, for RUSTSEC-2026-0620: its AVX-512 backend, which pubrel's CI and release builds do not compile in, could make a valid signature look invalid"
+          ],
+          [
+            "internal",
+            "pubrel's builds and release.yml's installs no longer force curve25519-dalek's simd backend, and deny and OSV ignore no advisory: with 5.1.0, RUSTSEC-2026-0620 is fixed"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.0 of pubrel",
+      "scope": "the published release v0.9.1 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "01508add2f06f4e1e6b68c4e3350e47992ab043a"
+          "revision": "1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.9.0 passed these security checks before release on 2026-12-01.",
+      "content": "pubrel 0.9.1 passed these security checks before release on 2026-12-01.",
       "data": {
         "columns": [
           {
@@ -115,7 +111,7 @@
             "supply-chain audits",
             "cargo vet --locked",
             "cargo-vet 0.10.2",
-            "Vetting Succeeded (26 fully audited, 17 exempted)"
+            "Vetting Succeeded (26 fully audited, 1 partially audited, 16 exempted)"
           ],
           [
             "check",
@@ -129,7 +125,7 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.51.0",
-            "audit/pubrel-0.9.0.md: pubrel 0.9.0 audited on 2026-12-01 by pubrules audit prepare (pubrules 0.51.0), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
+            "audit/pubrel-0.9.1.md: pubrel 0.9.1 audited on 2026-12-01 by pubrules audit prepare (pubrules 0.51.0), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
           ],
           [
             "fact",
@@ -150,11 +146,11 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.0 of pubrel",
+      "scope": "the published release v0.9.1 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "01508add2f06f4e1e6b68c4e3350e47992ab043a"
+          "revision": "1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34"
         }
       ]
     }
