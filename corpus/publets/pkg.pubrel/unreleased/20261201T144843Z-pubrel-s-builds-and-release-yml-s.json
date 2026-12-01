@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "pubrel's builds and release.yml's installs no longer force curve25519-dalek's simd backend, and deny and OSV ignore no advisory: with 5.1.0, RUSTSEC-2026-0620 is fixed"
-}
