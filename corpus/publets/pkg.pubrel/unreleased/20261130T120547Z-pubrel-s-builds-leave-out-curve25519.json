@@ -1,4 +1,0 @@
-{
-  "category": "security",
-  "change": "builds in pubrel's repository and release.yml's installs leave out curve25519-dalek 5.0.0's AVX-512 backend (RUSTSEC-2026-0620): .cargo/config.toml and release.yml force its simd backend, unless RUSTFLAGS is set; a cargo install elsewhere leaves it out unless it turns avx512ifma and avx512vl on; deny.toml and OSV ignore that one advisory until 2026-12-14, and a scenario fails from that day"
-}
