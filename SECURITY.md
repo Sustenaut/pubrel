@@ -64,7 +64,8 @@ runs:**
   Mozilla, Google, the Bytecode Alliance, Zcash, ISRG or Embark Studios, by
   a publisher those organisations trust, or by an exemption that records
   the evidence that does exist (`supply-chain/`). publet-core is trusted as
-  this project's own crate;
+  this project's own crate. curve25519-dalek 5.1.0 is covered by an
+  exemption for 5.0.0 and this project's own audit of what changed since;
 - OSV-Scanner, against the dependencies in `Cargo.lock`;
 - on a pull request, GitHub's dependency review of what it adds.
 
