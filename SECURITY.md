@@ -59,16 +59,13 @@ runs:**
 - `cargo deny check`: fails on any crate in the dependency tree with a
   RustSec advisory (vulnerable, unmaintained, unsound, or yanked), on a
   licence outside the permissive list, and on any source but crates.io
-  (`deny.toml`). An advisory it ignores is named there with the reason and
-  an end date, and CI fails from that date. RUSTSEC-2026-0620 is ignored
-  until 2026-12-14;
+  (`deny.toml`);
 - `cargo vet`: every dependency is covered by an audit imported from
   Mozilla, Google, the Bytecode Alliance, Zcash, ISRG or Embark Studios, by
   a publisher those organisations trust, or by an exemption that records
   the evidence that does exist (`supply-chain/`). publet-core is trusted as
   this project's own crate;
-- OSV-Scanner, against the dependencies in `Cargo.lock`, with the same
-  advisories ignored until the same dates (`osv-scanner.toml`);
+- OSV-Scanner, against the dependencies in `Cargo.lock`;
 - on a pull request, GitHub's dependency review of what it adds.
 
 **In the merge queue and on every push to `main`, CI also runs:**

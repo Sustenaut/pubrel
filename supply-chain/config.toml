@@ -48,7 +48,7 @@ notes = "Ships in pubrel through publet-core 0.1.4 (via digest 0.11). Imported a
 [[exemptions.curve25519-dalek]]
 version = "5.0.0"
 criteria = "safe-to-deploy"
-notes = "Ships in pubrel through publet-core 0.1.4 (via ed25519-dalek 3). Zcash's crypto-reviewed deltas reach 4.1.3 without a full base audit; nothing covers 4.1.3 to 5.0.0 (62 files, +4031/-1157). 38 unsafe uses in src (SIMD backends) and a build.rs. RUSTSEC-2026-0620 is against 5.0.0: its AVX-512 backend, which pubrel's builds do not compile in, ignored in deny.toml until 2026-12-14 (RUSTSEC-2024-0344 is fixed from 4.1.3). As of 2026-11-30. Review by 2027-01-28."
+notes = "Ships in pubrel through publet-core 0.1.4 (via ed25519-dalek 3). Zcash's crypto-reviewed deltas reach 4.1.3 without a full base audit; nothing covers 4.1.3 to 5.0.0 (62 files, +4031/-1157). 38 unsafe uses in src (SIMD backends) and a build.rs. pubrel builds 5.1.0; this is the base its delta audit starts from. RUSTSEC-2026-0620 is against 5.0.0 and fixed in 5.1.0 (RUSTSEC-2024-0344 is fixed from 4.1.3). As of 2026-12-01. Review by 2027-01-28."
 
 [[exemptions.curve25519-dalek-derive]]
 version = "0.1.1"
