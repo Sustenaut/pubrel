@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.9.1 is released as v0.9.1 from commit 1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34.",
+      "content": "pubrel 0.9.2 is released as v0.9.2 from commit 79613888dbe4b531cecf9c7af4607bdf644fbce5.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.9.1",
+            "0.9.2",
             "pubrel --version",
-            "pubrel 0.9.1",
-            "v0.9.1",
-            "1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34"
+            "pubrel 0.9.2",
+            "v0.9.2",
+            "79613888dbe4b531cecf9c7af4607bdf644fbce5"
           ]
         ]
       },
-      "scope": "the published release v0.9.1 of pubrel",
+      "scope": "the published release v0.9.2 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34"
+          "revision": "79613888dbe4b531cecf9c7af4607bdf644fbce5"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.9.1 was released on 2026-12-01 from commit 1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34 with these changes.",
+      "content": "pubrel 0.9.2 was released on 2026-12-02 from commit 79613888dbe4b531cecf9c7af4607bdf644fbce5 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,25 @@
         ],
         "rows": [
           [
-            "security",
-            "curve25519-dalek moves from 5.0.0 to 5.1.0, for RUSTSEC-2026-0620: its AVX-512 backend, which pubrel's CI and release builds do not compile in, could make a valid signature look invalid"
-          ],
-          [
-            "internal",
-            "pubrel's builds and release.yml's installs no longer force curve25519-dalek's simd backend, and deny and OSV ignore no advisory: with 5.1.0, RUSTSEC-2026-0620 is fixed"
+            "fixed",
+            "pubrel prepare drives pub 0.5 as well as 0.1 to 0.4: it refused pub 0.5.0, though its whole suite passes against it. pub 0.5.0 changed only that keys and signatures are dated when they are made"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.1 of pubrel",
+      "scope": "the published release v0.9.2 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34"
+          "revision": "79613888dbe4b531cecf9c7af4607bdf644fbce5"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.9.1 passed these security checks before release on 2026-12-01.",
+      "content": "pubrel 0.9.2 passed these security checks before release on 2026-12-02.",
       "data": {
         "columns": [
           {
@@ -117,22 +113,22 @@
             "check",
             "supply-chain report current",
             ".venv/bin/pubrules supply-chain --check pubrel",
-            "pubrules 0.51.0",
+            "pubrules 0.54.1",
             "SUPPLY-CHAIN.md current for pubrel"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.51.0",
-            "audit/pubrel-0.9.1.md: pubrel 0.9.1 audited on 2026-12-01 by pubrules audit prepare (pubrules 0.51.0), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
+            "pubrules 0.54.1",
+            "audit/pubrel-0.9.2.md: pubrel 0.9.2 audited on 2026-12-02 by pubrules audit prepare (pubrules 0.54.1), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "de4a3c7e9234de943aab02d2def9a317873c6dc4 (2026-12-01)"
+            "8b46c1ad6c00f8bf237b4b12a64652364eb3b2e8 (2026-12-01)"
           ],
           [
             "fact",
@@ -146,16 +142,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.1 of pubrel",
+      "scope": "the published release v0.9.2 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "1c86a5dd9c6338e9af05b354b28f6c5dd62c5f34"
+          "revision": "79613888dbe4b531cecf9c7af4607bdf644fbce5"
         }
       ]
     }
   },
-  "created": "2026-12-01T00:00:00Z",
+  "created": "2026-12-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
