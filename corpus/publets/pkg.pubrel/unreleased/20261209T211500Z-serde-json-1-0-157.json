@@ -1,0 +1,4 @@
+{
+  "category": "security",
+  "change": "serde_json 1.0.157 (RUSTSEC-2026-0649, -0650 and -0659), with serde 1.0.230 for the yanked 1.0.229, in Cargo.lock and fuzz/Cargo.lock"
+}

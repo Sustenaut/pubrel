@@ -35,10 +35,10 @@ macro (P): code that runs while compiling.
 | `quote` | 1.0.47 | B | audited by mozilla |  |
 | `rustc_version` | 0.4.1 | - | audited by bytecode-alliance |  |
 | `semver` | 1.0.28 | - | audited by mozilla |  |
-| `serde` | 1.0.229 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `serde_core` | 1.0.229 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `serde_derive` | 1.0.229 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `serde_json` | 1.0.154 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `serde` | 1.0.230 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `serde_core` | 1.0.230 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `serde_derive` | 1.0.230 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `serde_json` | 1.0.157 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
 | `sha2` | 0.11.1 | - | not audited (exempt) | Ships in pubrel through publet-core 0.1.4 (content identifiers) and ed25519-dalek 3. Imported audits cover 0.10.2 (ISRG) and deltas to 0.10.9; nothing covers 0.10.9 to 0.11.1 (51 files, +1965/-1214). Released 2026-10-12; MSRV 1.88, pubrel's own. 39 unsafe uses in src (SIMD and asm backends). No advisory against 0.11.1 (OSV). As of 2026-10-28. Review by 2027-01-28. |
 | `signature` | 3.0.0 | - | not audited (exempt) | Ships in pubrel through publet-core 0.1.4 (via ed25519 3). Zcash audited 2.1.0 and the delta to 2.2.0; nothing covers 2.2.0 to 3.0.0 (12 files, +649/-451). forbid(unsafe_code). No advisory. As of 2026-10-28. Review by 2027-01-28. |
 | `subtle` | 2.6.1 | - | audited by isrg |  |
