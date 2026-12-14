@@ -30,6 +30,7 @@ scenarios("../features/cli.feature")
 scenarios("../features/withdraw.feature")
 scenarios("../features/unfinished.feature")
 scenarios("../features/fragments.feature")
+scenarios("../features/ready.feature")
 
 
 # --- givens ------------------------------------------------------------------
@@ -369,6 +370,18 @@ def records_check(pkg, name: str, result: str, tool: str):
     rows = security_rows(pkg)
     assert any(r[0] == "check" and r[1] == name and r[3] == tool and r[4] == result
                for r in rows), rows
+
+
+@then(parsers.parse('the published security record lists the approval "{name}" as "{value}"'))
+def records_approval(pkg, name: str, value: str):
+    rows = security_rows(pkg)
+    assert any(r[0] == "approval" and r[1] == name and r[4] == value for r in rows), rows
+
+
+@then("the published security record lists no approval")
+def records_no_approval(pkg):
+    rows = security_rows(pkg)
+    assert not any(r[0] == "approval" for r in rows), rows
 
 
 @then(parsers.parse('the published security record lists the fact "{name}" as "{value}"'))
@@ -1059,3 +1072,56 @@ def no_venv_committed(pkg):
 @then(parsers.parse('origin has the branch "{branch}"'))
 def origin_has_branch(pkg, branch: str):
     assert pkg.git("ls-remote", "--heads", "origin", branch) != ""
+
+
+# --- ready -------------------------------------------------------------------
+
+
+def _printed_plan(pubtest_ctx) -> dict:
+    return json.loads(pubtest_ctx.outcome.stdout)
+
+
+@then("this checkout, its signing key and its store are unchanged")
+def unchanged(pkg):
+    # Stricter than after a prepare: ready publishes nothing, so pub's store
+    # is as it was too.
+    now = _hashes(pkg)
+    assert now == pkg.hashed, set(now.items()) ^ set(pkg.hashed.items())
+
+
+@then("the plan it prints names the commit checked out")
+def plan_names_commit(pkg, pubtest_ctx):
+    assert _printed_plan(pubtest_ctx)["plan"]["commit"] == pkg.git("rev-parse", "HEAD")
+
+
+@then("the plan's SHA-256 it prints is that of the plan's canonical JSON")
+def plan_sha_is_canonical(pubtest_ctx):
+    import hashlib  # noqa: PLC0415
+    printed = _printed_plan(pubtest_ctx)
+    # Canonical: compact, keys sorted, UTF-8 as it is -- what anyone can
+    # compute again from the plan alone.
+    canonical = json.dumps(printed["plan"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    assert printed["plan_sha256"] == hashlib.sha256(canonical.encode()).hexdigest(), canonical
+
+
+@given(parsers.parse('release.json declares the security fact "{name}" that prints the variable "{var}"'))
+def fact_prints_variable(pkg, name: str, var: str):
+    declare(pkg, "facts", {"name": name, "run": f'echo "${var}"'})
+
+
+@given(parsers.parse('pubrel "{args}" has run, and what it printed is kept'), target_fixture="earlier")
+def has_run_kept(pkg, args: str):
+    return pkg.ok(str(pkg.pubrel), *shlex.split(args)).stdout
+
+
+@when(parsers.parse('the variable "{name}" is now "{value}"'))
+def variable_now(monkeypatch, name: str, value: str):
+    monkeypatch.setenv(name, value)
+
+
+@then("the plan's SHA-256 it prints is the one printed before")
+def same_plan(pubtest_ctx, earlier):
+    before = json.loads(earlier)
+    now = _printed_plan(pubtest_ctx)
+    assert [r["result"] for r in before["results"]] != [r["result"] for r in now["results"]]
+    assert before["plan_sha256"] == now["plan_sha256"], (before["plan"], now["plan"])

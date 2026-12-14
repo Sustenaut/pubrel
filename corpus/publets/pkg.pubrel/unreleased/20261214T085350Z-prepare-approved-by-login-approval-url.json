@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`prepare --approved-by LOGIN --approval URL` (or `PUBREL_APPROVED_BY` and `PUBREL_APPROVAL`) records who approved a release cut in CI, and where, as `approval` rows in its signed security claim. A release cut without them is unchanged."
+}

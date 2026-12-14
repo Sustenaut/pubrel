@@ -61,3 +61,36 @@ Feature: A release carries a signed record of its security checks
     And I run "pubrel check origin/main"
     Then it fails
     And stderr mentions "declares security checks, but the release of demo records none"
+
+  Scenario: A release approved in CI records who approved it, and where
+    Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And the unreleased changes "fixed" pushed to main
+    When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
+    Then it succeeds
+    And the published security record lists the approval "approved_by" as "octo-cat"
+    And the published security record lists the approval "approval" as "https://github.com/o/r/pull/7"
+    And the published security record lists the check "advisories" with "advisories ok" from "cargo-deny 9.9.9"
+    And CHANGELOG.md has "approved_by: octo-cat" under "### Security checks"
+
+  Scenario: The approval may come from the environment
+    Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And the unreleased changes "fixed" pushed to main
+    And the environment sets "PUBREL_APPROVED_BY" to "octo-cat"
+    And the environment sets "PUBREL_APPROVAL" to "https://github.com/o/r/pull/7"
+    When I run "pubrel prepare"
+    Then it succeeds
+    And the published security record lists the approval "approved_by" as "octo-cat"
+
+  Scenario: A release cut on a laptop records no approval
+    Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And the unreleased changes "fixed" pushed to main
+    When I run "pubrel prepare"
+    Then it succeeds
+    And the published security record lists no approval
+
+  Scenario: An approval needs both who and where
+    Given the unreleased changes "fixed" pushed to main
+    When I run "pubrel prepare --approved-by octo-cat"
+    Then it fails
+    And stderr mentions "a release's approval needs both --approved-by and --approval"
+    And the manifest states "0.1.0"

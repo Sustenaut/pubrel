@@ -70,6 +70,8 @@ deletes it. Reading it will be dropped in a later release.
 | `check BASE` | For CI on a pull request: a change to a `code` path must add a file to `unreleased/`. A release must be exactly the bump its changes require, published, and signed by `key` when `release.json` names one. |
 | `prepare [--no-pr]` | Cuts a release from `origin/main` in a worktree of its own, never editing this checkout: claims its `release/` branch on `origin` (a claim commit naming a random token, pid and time), works in `.git/pubrel/`, publishes the package publet, commits there, and opens a pull request. `--no-pr` stops after the commit and claims nothing. See [Where a prepare works](#where-a-prepare-works-and-one-that-does-not-finish). |
 | `prepare --all [--no-pr]` | Cuts one release of every package with unreleased changes, in one pull request, in dependency order. See [Releasing several packages at once](#releasing-several-packages-at-once). |
+| `prepare ... --approved-by LOGIN --approval URL` | Records who approved a release cut in CI, and where (a pull request or comment URL), in its signed `security` claim. `PUBREL_APPROVED_BY` and `PUBREL_APPROVAL` stand in for the flags. A release cut without them records no approval. See [Approval](#approval). |
+| `ready [--all] [--json]` | Says what `prepare` would release from the commit checked out, and runs every check `prepare` runs before it signs, with no key, branch, push or publish. See [Ready to release](#ready-to-release). |
 | `withdraw PR\|BRANCH` | After a release's pull request is closed unmerged: keeps `pub` from publishing its objects again. See [Withdrawing a release](#withdrawing-a-release). |
 | `withdraw --unfinished [BRANCH]` | Clears what a `prepare` that was killed left: its worktree, its branch and its claim on `origin`. See [Where a prepare works](#where-a-prepare-works-and-one-that-does-not-finish). |
 | `changelog` | Regenerates each package's changelog from its package publet. |
@@ -349,6 +351,50 @@ line the tool printed, beside each fact's value. The claim is signed with
 the release, and the changelog and the GitHub release list it. `check` and
 `tag` refuse a release whose record is missing or unsigned. What was
 checked for a version is as verifiable as the version itself.
+
+### Approval
+
+A release cut in CI, rather than on a laptop, carries who approved it:
+`prepare --approved-by LOGIN --approval URL` adds two rows of kind
+`approval` to the `security` claim, `approved_by` (a GitHub login) and
+`approval` (an `https://` URL, such as the comment that approved it), so
+they are signed with the release, and the changelog lists them under its
+security checks. Both are needed, or neither. A package that declares no
+security checks gets a `security` claim holding only the approval.
+
+## Ready to release
+
+`pubrel ready` answers, before anyone holds a key, whether `prepare` would
+cut a release from this commit, and what it would be. It plans the release
+as `prepare` does -- each package, the version it moves from and to, its
+tag, summary and changes -- and runs the same checks through the same code:
+the API check and every security check `release.json` declares, the
+quality audit (`audit/<package>-<version>.md`, through `pubrules audit
+--check`) among them. It needs no `pub`, makes no branch or worktree,
+pushes nothing and publishes nothing. It runs every check, even after one
+fails, and fails with one line per reason, each starting `not ready: `,
+with the tool's output indented beneath it:
+
+```console
+$ pubrel ready
+pubrel 0.9.2 -> 0.9.3 (v0.9.3) from 1a2b3c4d5e6f
+  fixed: a fixed change
+pubrel check: advisories, licences, bans and sources: advisories ok, bans ok, licenses ok, sources ok
+...
+plan sha256: 9f0c...
+```
+
+`--json` prints `ready`, the `plan`, its `plan_sha256`, what each check
+found (`results`) and each failure's `reason` and `detail`, and sends
+progress to stderr; it exits non-zero when the release is not ready, too.
+The plan holds the commit checked out and, for each package, `name`,
+`package`, `from`, `to`, `tag`, `summary`, `rows` and the `checks` it must
+pass, but nothing a check prints, so running the checks again names the
+same plan. Its SHA-256 is that of its canonical JSON: compact, with every
+object's keys sorted. A checkout with changes git does not hold is not
+ready, as the plan would not be the commit's. `ready` checks the tree it
+is run in; `prepare` checks `origin/main`, so CI runs `ready` on a checkout
+of main.
 
 ## API checks
 

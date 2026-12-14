@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrel ready [--all] [--json]`: what `prepare` would release from the commit checked out -- package, version from and to, changes -- and every check it runs before signing (API, security checks, quality audit), through prepare's own code, with no key, branch, push or publish. Prints the plan and the SHA-256 of its canonical JSON, and fails with a `not ready:` line per reason."
+}

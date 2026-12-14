@@ -17,6 +17,7 @@ mod jsdelivr;
 mod manifest;
 mod order;
 mod published;
+mod ready;
 mod record;
 mod security;
 mod unfinished;
@@ -48,6 +49,13 @@ usage: pubrel <command> [--package NAME]
                           and open a release PR
   prepare --all [--no-pr] cut one release PR for every package with
                           unreleased changes, in dependency order
+  prepare ... --approved-by LOGIN --approval URL
+                          record who approved the release, and where, in
+                          its signed security claim (or PUBREL_APPROVED_BY
+                          and PUBREL_APPROVAL)
+  ready [--all] [--json]  what prepare would release from this commit, and
+                          every check it runs before signing; no key, no
+                          branch, no push. Fails with a line per reason
   withdraw PR|BRANCH      after closing a release's pull request unmerged:
                           keep pub from publishing its objects again
   withdraw --unfinished [BRANCH]
@@ -84,10 +92,24 @@ fn main() -> ExitCode {
             || Err("usage: pubrel check BASE".to_owned()),
             |base| check(base),
         ),
-        Some("prepare") => prepare(
-            !args.iter().any(|a| a == "--no-pr"),
+        Some("prepare") => {
+            let approved_by = take_value(&mut args, "--approved-by");
+            let approval = take_value(&mut args, "--approval");
+            security::Approval::from(approved_by, approval, |var| std::env::var(var).ok()).and_then(
+                |approval| {
+                    prepare(
+                        !args.iter().any(|a| a == "--no-pr"),
+                        package,
+                        args.iter().any(|a| a == "--all"),
+                        &approval,
+                    )
+                },
+            )
+        }
+        Some("ready") => ready(
             package,
             args.iter().any(|a| a == "--all"),
+            args.iter().any(|a| a == "--json"),
         ),
         Some("withdraw") if args.get(1).is_some_and(|a| a == "--unfinished") => {
             withdraw_unfinished(args.get(2).map(String::as_str))
@@ -123,14 +145,30 @@ fn root() -> Result<std::path::PathBuf, String> {
 
 /// `--package NAME` or `--package=NAME`, taken out of the arguments.
 fn take_package(args: &mut Vec<String>) -> Option<String> {
-    if let Some(i) = args.iter().position(|a| a == "--package") {
-        let name = args.get(i + 1).cloned();
+    take_value(args, "--package")
+}
+
+/// `FLAG VALUE` or `FLAG=VALUE`, taken out of the arguments.
+fn take_value(args: &mut Vec<String>, flag: &str) -> Option<String> {
+    if let Some(i) = args.iter().position(|a| a == flag) {
+        let value = args.get(i + 1).cloned();
         args.drain(i..(i + 2).min(args.len()));
-        return name;
+        return value;
     }
-    let i = args.iter().position(|a| a.starts_with("--package="))?;
+    let joined = format!("{flag}=");
+    let i = args.iter().position(|a| a.starts_with(&joined))?;
     let arg = args.remove(i);
-    arg.strip_prefix("--package=").map(str::to_owned)
+    arg.strip_prefix(&joined).map(str::to_owned)
+}
+
+/// Print a line of progress to stdout, as `prepare` does.
+fn say_out(line: &str) {
+    println!("{line}");
+}
+
+/// Print a line of progress to stderr, keeping stdout for JSON.
+fn say_err(line: &str) {
+    eprintln!("{line}");
 }
 
 fn packages() -> Result<Vec<Config>, String> {
@@ -636,7 +674,12 @@ struct Cut {
 /// The packages `prepare` releases: the one named (or the only one), or
 /// with `every`, each package that has changes to release, in the order
 /// that releases each after the packages it depends on.
-fn to_release(all: &[Config], package: Option<&str>, every: bool) -> Result<Vec<Cut>, String> {
+fn to_release(
+    all: &[Config],
+    package: Option<&str>,
+    every: bool,
+    say: &dyn Fn(&str),
+) -> Result<Vec<Cut>, String> {
     let chosen = if every {
         if package.is_some() {
             return Err(
@@ -675,7 +718,7 @@ fn to_release(all: &[Config], package: Option<&str>, every: bool) -> Result<Vec<
         ));
     }
     for line in &idle {
-        println!("{line}");
+        say(line);
     }
     if cuts.len() < 2 {
         return Ok(cuts);
@@ -716,7 +759,207 @@ fn to_release(all: &[Config], package: Option<&str>, every: bool) -> Result<Vec<
     Ok(ordered)
 }
 
-fn prepare(open_pr: bool, package: Option<&str>, every: bool) -> Result<(), String> {
+/// What the checks found for one package's release: the API check's line,
+/// if it ran, and the security record.
+struct Checked {
+    api: Option<String>,
+    security: Vec<security::Row>,
+}
+
+/// The checks `prepare` runs on the tree it releases before it changes or
+/// signs anything, and `ready` runs on its own: each package's API against
+/// its last release, and the security checks `release.json` declares,
+/// which `tree` sees as the release of that version. Every check runs, so
+/// the failures list each one that failed.
+fn run_checks(
+    cuts: &[Cut],
+    tree: &Path,
+    say: &dyn Fn(&str),
+) -> Result<Vec<Checked>, Vec<ready::Failure>> {
+    let mut checked = Vec::with_capacity(cuts.len());
+    let mut failures = Vec::new();
+    for cut in cuts {
+        let api = match check_api(&cut.cfg, &categories(&cut.rows)) {
+            Ok(line) => line,
+            Err(message) => {
+                failures.push(ready::Failure::from_message(&message));
+                None
+            }
+        };
+        let security = security::run(
+            &cut.cfg.security,
+            tree,
+            &cut.cfg.name,
+            &cut.release.to_string(),
+            say,
+        )
+        .unwrap_or_else(|failed| {
+            failures.extend(failed);
+            Vec::new()
+        });
+        checked.push(Checked { api, security });
+    }
+    if failures.is_empty() {
+        Ok(checked)
+    } else {
+        Err(failures)
+    }
+}
+
+/// `pubrel ready`: plan the release `prepare` would cut from the commit
+/// checked out, and run every check it runs before it signs, with no key,
+/// branch, push or publish. Prints the plan and its SHA-256, as JSON with
+/// `json`, and fails with a line per reason it may not be cut.
+fn ready(package: Option<&str>, every: bool, json: bool) -> Result<(), String> {
+    let root = root()?;
+    let say: &dyn Fn(&str) = if json { &say_err } else { &say_out };
+    let mut failures = Vec::new();
+    // The plan names a commit, so the checks must see that commit: what
+    // git does not hold could change both, unseen.
+    let changed = run("git", &["status", "--porcelain"], &root)?;
+    if !changed.trim().is_empty() {
+        let paths: Vec<&str> = changed.lines().filter_map(|l| l.get(3..)).collect();
+        failures.push(ready::Failure {
+            reason: format!(
+                "the checkout has changes git does not hold ({}): ready checks a commit, so \
+                 commit or stash them",
+                paths.join(", ")
+            ),
+            detail: String::new(),
+        });
+    }
+    let commit = run("git", &["rev-parse", "HEAD"], &root)?.trim().to_owned();
+    let all = Config::read_all(&root)?;
+    let cuts = match to_release(&all, package, every, say) {
+        Ok(cuts) => cuts,
+        Err(message) => {
+            failures.push(ready::Failure::from_message(&message));
+            Vec::new()
+        }
+    };
+    let checked = run_checks(&cuts, &root, say).unwrap_or_else(|failed| {
+        failures.extend(failed);
+        Vec::new()
+    });
+    let plan = (!cuts.is_empty()).then(|| ready_plan(&cuts, &commit));
+    let mut results = Vec::new();
+    for (cut, checked) in cuts.iter().zip(&checked) {
+        if let Some(line) = &checked.api {
+            results.push(serde_json::json!({
+                "package": cut.cfg.name, "kind": "api", "name": "API", "result": line,
+            }));
+        }
+        for row in &checked.security {
+            results.push(serde_json::json!({
+                "package": cut.cfg.name, "kind": row.kind, "name": row.name,
+                "command": row.command, "tool": row.tool, "result": row.result,
+            }));
+        }
+    }
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&ready::report(plan.as_ref(), &results, &failures))
+                .map_err(|e| e.to_string())?
+        );
+    } else if let Some(plan) = &plan {
+        print!("{}", ready_text(&cuts, &commit, &results, plan));
+    }
+    if failures.is_empty() {
+        return Ok(());
+    }
+    let mut lines = String::new();
+    for failure in &failures {
+        let _ = writeln!(lines, "not ready: {}", failure.reason);
+        for line in failure.detail.lines() {
+            let _ = writeln!(lines, "    {line}");
+        }
+    }
+    Err(lines.trim_end().to_owned())
+}
+
+/// The plan of a release: the commit it is cut from and, for each package
+/// in the order `prepare` releases them, its versions, tag, summary,
+/// changes and the checks it must pass. It holds nothing a check prints,
+/// so running the checks again names the same plan.
+fn ready_plan(cuts: &[Cut], commit: &str) -> serde_json::Value {
+    let packages: Vec<serde_json::Value> = cuts
+        .iter()
+        .map(|cut| {
+            let cfg = &cut.cfg;
+            let mut checks: Vec<serde_json::Value> = Vec::new();
+            if cfg.semver_checks {
+                checks.push(serde_json::json!({"name": "API", "run": "cargo semver-checks"}));
+            }
+            for check in &cfg.security.checks {
+                checks.push(serde_json::json!({"name": check.name, "run": check.run}));
+            }
+            serde_json::json!({
+                "name": cfg.name,
+                "package": cfg.package,
+                "from": cut.previous.as_ref().map(ToString::to_string),
+                "to": cut.release.to_string(),
+                "tag": cfg.git_tag(&cut.release),
+                "summary": unreleased_summary(cfg),
+                "rows": cut.rows.iter()
+                    .map(|r| serde_json::json!({"category": r.category, "change": r.change}))
+                    .collect::<Vec<_>>(),
+                "checks": checks,
+            })
+        })
+        .collect();
+    serde_json::json!({"commit": commit, "packages": packages})
+}
+
+/// The plan, what each check found, and the plan's SHA-256, as text.
+fn ready_text(
+    cuts: &[Cut],
+    commit: &str,
+    results: &[serde_json::Value],
+    plan: &serde_json::Value,
+) -> String {
+    let mut text = String::new();
+    for cut in cuts {
+        let _ = writeln!(
+            text,
+            "{} {} -> {} ({}) from {}",
+            cut.cfg.name,
+            cut.previous
+                .as_ref()
+                .map_or_else(|| "(first release)".to_owned(), ToString::to_string),
+            cut.release,
+            cut.cfg.git_tag(&cut.release),
+            commit.chars().take(12).collect::<String>()
+        );
+        for row in &cut.rows {
+            let _ = writeln!(text, "  {}: {}", row.category, row.change);
+        }
+    }
+    for r in results {
+        let field = |k: &str| {
+            r.get(k)
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+        };
+        let _ = writeln!(
+            text,
+            "{} {}: {}: {}",
+            field("package"),
+            field("kind"),
+            field("name"),
+            field("result")
+        );
+    }
+    let _ = writeln!(text, "plan sha256: {}", ready::plan_sha256(plan));
+    text
+}
+
+fn prepare(
+    open_pr: bool,
+    package: Option<&str>,
+    every: bool,
+    approval: &security::Approval,
+) -> Result<(), String> {
     let mine = packages()?;
     let root = mine
         .first()
@@ -739,7 +982,7 @@ fn prepare(open_pr: bool, package: Option<&str>, every: bool) -> Result<(), Stri
     );
     let token = unfinished::token();
     let mut made = unfinished::make(&root, &corpora, &base, &token)?;
-    let outcome = cut_in(&root, package, every, &base, open_pr, &mut made);
+    let outcome = cut_in(&root, package, every, &base, open_pr, approval, &mut made);
     let failed = outcome.is_err();
     let ended = unfinished::end(&root, &made, failed);
     match (outcome, ended) {
@@ -763,11 +1006,12 @@ fn cut_in(
     every: bool,
     base: &str,
     open_pr: bool,
+    approval: &security::Approval,
     made: &mut unfinished::Prepared,
 ) -> Result<(), String> {
     let tree = &made.record.tree.clone();
     let all = Config::read_all(tree)?;
-    let cuts = to_release(&all, package, every)?;
+    let cuts = to_release(&all, package, every, &say_out)?;
     let tags: Vec<String> = cuts.iter().map(|c| c.cfg.git_tag(&c.release)).collect();
     let branch = format!("release/{}", tags.join("+"));
     unfinished::refuse_existing(root, &branch)?;
@@ -795,17 +1039,15 @@ fn cut_in(
     // The checks run on the tree being released, before anything changes:
     // a release is cut only when every package's pass. A non-release pull
     // request has already checked the API, but main may have moved since.
+    let checked = run_checks(&cuts, tree, &say_out).map_err(|f| ready::messages(&f))?;
     let mut security = Vec::with_capacity(cuts.len());
-    for cut in &cuts {
-        if let Some(line) = check_api(&cut.cfg, &categories(&cut.rows))? {
+    for checked in checked {
+        if let Some(line) = checked.api {
             println!("{line}");
         }
-        security.push(security::run(
-            &cut.cfg.security,
-            tree,
-            &cut.cfg.name,
-            &cut.release.to_string(),
-        )?);
+        let mut rows = checked.security;
+        rows.extend(approval.rows());
+        security.push(rows);
     }
     let date = today()?;
     for cut in &cuts {
