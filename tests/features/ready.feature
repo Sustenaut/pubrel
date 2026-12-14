@@ -4,9 +4,9 @@ Feature: ready says what prepare would release, and whether it may
   changes -- and runs every check `prepare` runs before it signs: the API
   check and the security checks release.json declares, the quality audit
   among them. It takes no key, makes no branch, pushes and publishes
-  nothing. It prints the plan and the SHA-256 of its canonical JSON, and
-  fails with a line per reason the release may not be cut, for CI to say
-  on a pull request.
+  nothing. It prints the plan, the SHA-256 of its canonical JSON and,
+  beside them, the commit it was planned from, and fails with a line per
+  reason the release may not be cut, for CI to say on a pull request.
 
   Background:
     Given a scratch directory
@@ -23,6 +23,7 @@ Feature: ready says what prepare would release, and whether it may
     And it prints "  fixed: a fixed change"
     And it prints "demo check: advisories: advisories ok"
     And it prints a line matching "plan sha256: *"
+    And it prints a line matching "commit: *"
     And this checkout, its signing key and its store are unchanged
     And the current branch is "main"
     And origin has no branch "release/v0.1.1"
@@ -34,12 +35,12 @@ Feature: ready says what prepare would release, and whether it may
     When I run "pubrel ready --json"
     Then it succeeds
     And the JSON it prints has "ready" equal to "true"
-    And the JSON it prints has "plan.packages.0.from" equal to "0.1.0"
-    And the JSON it prints has "plan.packages.0.to" equal to "0.1.1"
-    And the JSON it prints has "plan.packages.0.rows.1.category" equal to "fixed"
-    And the JSON it prints has "plan.packages.0.checks.0.name" equal to "advisories"
+    And the JSON it prints has "packages.0.from" equal to "0.1.0"
+    And the JSON it prints has "packages.0.to" equal to "0.1.1"
+    And the JSON it prints has "packages.0.rows.1.category" equal to "fixed"
+    And the JSON it prints has "packages.0.checks.0.name" equal to "advisories"
     And the JSON it prints has "results.0.result" equal to "advisories ok"
-    And the plan it prints names the commit checked out
+    And the commit it prints is the one checked out
     And the plan's SHA-256 it prints is that of the plan's canonical JSON
 
   Scenario: The plan is the same however often the checks run
@@ -51,6 +52,31 @@ Feature: ready says what prepare would release, and whether it may
     And I run "pubrel ready --json"
     Then it succeeds
     And the plan's SHA-256 it prints is the one printed before
+
+  Scenario: A commit that changes nothing released leaves the plan as it was
+    Given the unreleased changes "fixed" pushed to main
+    And pubrel "ready --json" has run, and what it printed is kept
+    When an empty commit is pushed to main
+    And I run "pubrel ready --json"
+    Then it succeeds
+    And the commit it prints is the one checked out
+    And the plan's SHA-256 it prints is the one printed before, from another commit
+
+  Scenario: A release already open on origin is not ready
+    Given the unreleased changes "fixed" pushed to main
+    And a release is cut and pushed as "release/v0.1.1" without its pull request
+    When I run "pubrel ready"
+    Then it fails
+    And stderr has a line matching "not ready: demo has a release open on origin, release/v0.1.1*"
+
+  Scenario: A release merged into main is not open
+    Given the unreleased changes "fixed" pushed to main
+    And a release is cut and pushed as "release/v0.1.1" without its pull request
+    And "release/v0.1.1" is merged into main
+    And the unreleased changes "added" pushed to main
+    When I run "pubrel ready"
+    Then it succeeds
+    And it prints a line matching "demo 0.1.1 -> 0.1.2 *"
 
   Scenario: Nothing to release is not ready
     When I run "pubrel ready"
@@ -75,7 +101,7 @@ Feature: ready says what prepare would release, and whether it may
     When I run "pubrel ready --json"
     Then it fails
     And the JSON it prints has "ready" equal to "false"
-    And the JSON it prints has "plan.packages.0.to" equal to "0.1.1"
+    And the JSON it prints has "packages.0.to" equal to "0.1.1"
     And the JSON it prints has "failures.0.reason" equal to "security check `advisories` failed, so nothing is released: error[vulnerability]: RUSTSEC-0000-0000"
 
   Scenario: Changes git does not hold are not ready: the plan names a commit

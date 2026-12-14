@@ -49,10 +49,13 @@ usage: pubrel <command> [--package NAME]
                           and open a release PR
   prepare --all [--no-pr] cut one release PR for every package with
                           unreleased changes, in dependency order
-  prepare ... --approved-by LOGIN --approval URL
-                          record who approved the release, and where, in
-                          its signed security claim (or PUBREL_APPROVED_BY
-                          and PUBREL_APPROVAL)
+  prepare ... --approved-by LOGIN --approval URL --approved-plan SHA256
+              --approved-sha COMMIT
+                          cut only the plan `ready` printed and was
+                          approved, and record who approved it, where, and
+                          what in its signed security claim (or the
+                          PUBREL_APPROVED_BY, _APPROVAL, _APPROVED_PLAN and
+                          _APPROVED_SHA variables)
   ready [--all] [--json]  what prepare would release from this commit, and
                           every check it runs before signing; no key, no
                           branch, no push. Fails with a line per reason
@@ -93,18 +96,21 @@ fn main() -> ExitCode {
             |base| check(base),
         ),
         Some("prepare") => {
-            let approved_by = take_value(&mut args, "--approved-by");
-            let approval = take_value(&mut args, "--approval");
-            security::Approval::from(approved_by, approval, |var| std::env::var(var).ok()).and_then(
-                |approval| {
-                    prepare(
-                        !args.iter().any(|a| a == "--no-pr"),
-                        package,
-                        args.iter().any(|a| a == "--all"),
-                        &approval,
-                    )
-                },
-            )
+            let flags = [
+                "--approved-by",
+                "--approval",
+                "--approved-plan",
+                "--approved-sha",
+            ]
+            .map(|flag| take_value(&mut args, flag));
+            security::Approval::from(flags, |var| std::env::var(var).ok()).and_then(|approval| {
+                prepare(
+                    !args.iter().any(|a| a == "--no-pr"),
+                    package,
+                    args.iter().any(|a| a == "--all"),
+                    &approval,
+                )
+            })
         }
         Some("ready") => ready(
             package,
@@ -837,11 +843,29 @@ fn ready(package: Option<&str>, every: bool, json: bool) -> Result<(), String> {
             Vec::new()
         }
     };
+    // A release already cut, or being prepared, and not merged: another
+    // would be refused by its claim, or release what it releases again.
+    for cut in &cuts {
+        match unfinished::open_releases(&root, &cut.cfg.tag_prefix) {
+            Ok(open) => failures.extend(open.iter().map(|branch| ready::Failure {
+                reason: format!(
+                    "{} has a release open on origin, {branch}: merge its pull request, or \
+                     close it and `pubrel withdraw PR`, first",
+                    cut.cfg.name
+                ),
+                detail: String::new(),
+            })),
+            Err(e) => failures.push(ready::Failure {
+                reason: format!("cannot ask origin for open releases of {}", cut.cfg.name),
+                detail: e,
+            }),
+        }
+    }
     let checked = run_checks(&cuts, &root, say).unwrap_or_else(|failed| {
         failures.extend(failed);
         Vec::new()
     });
-    let plan = (!cuts.is_empty()).then(|| ready_plan(&cuts, &commit));
+    let plan = (!cuts.is_empty()).then(|| ready_plan(&cuts));
     let mut results = Vec::new();
     for (cut, checked) in cuts.iter().zip(&checked) {
         if let Some(line) = &checked.api {
@@ -859,8 +883,13 @@ fn ready(package: Option<&str>, every: bool, json: bool) -> Result<(), String> {
     if json {
         println!(
             "{}",
-            serde_json::to_string_pretty(&ready::report(plan.as_ref(), &results, &failures))
-                .map_err(|e| e.to_string())?
+            serde_json::to_string_pretty(&ready::report(
+                &commit,
+                plan.as_ref(),
+                &results,
+                &failures
+            ))
+            .map_err(|e| e.to_string())?
         );
     } else if let Some(plan) = &plan {
         print!("{}", ready_text(&cuts, &commit, &results, plan));
@@ -878,11 +907,13 @@ fn ready(package: Option<&str>, every: bool, json: bool) -> Result<(), String> {
     Err(lines.trim_end().to_owned())
 }
 
-/// The plan of a release: the commit it is cut from and, for each package
-/// in the order `prepare` releases them, its versions, tag, summary,
-/// changes and the checks it must pass. It holds nothing a check prints,
-/// so running the checks again names the same plan.
-fn ready_plan(cuts: &[Cut], commit: &str) -> serde_json::Value {
+/// The plan of a release: for each package, in the order `prepare`
+/// releases them, its versions, tag, summary, changes and the checks it
+/// must pass. It holds neither the commit it is planned from nor anything
+/// a check prints, so a commit that changes none of that, or running the
+/// checks again, names the same plan. `ready` prints its SHA-256, and
+/// `prepare --approved-plan` compares it with its own.
+fn ready_plan(cuts: &[Cut]) -> serde_json::Value {
     let packages: Vec<serde_json::Value> = cuts
         .iter()
         .map(|cut| {
@@ -908,7 +939,7 @@ fn ready_plan(cuts: &[Cut], commit: &str) -> serde_json::Value {
             })
         })
         .collect();
-    serde_json::json!({"commit": commit, "packages": packages})
+    serde_json::Value::Array(packages)
 }
 
 /// The plan, what each check found, and the plan's SHA-256, as text.
@@ -951,6 +982,7 @@ fn ready_text(
         );
     }
     let _ = writeln!(text, "plan sha256: {}", ready::plan_sha256(plan));
+    let _ = writeln!(text, "commit: {commit}");
     text
 }
 
@@ -1012,6 +1044,20 @@ fn cut_in(
     let tree = &made.record.tree.clone();
     let all = Config::read_all(tree)?;
     let cuts = to_release(&all, package, every, &say_out)?;
+    // An approved release is the plan approved, or none: a change that
+    // landed on main after the approval would be released unapproved.
+    if let Some(approved) = approval.plan() {
+        let planned = ready::plan_sha256(&ready_plan(&cuts));
+        if planned != approved {
+            return Err(format!(
+                "new changes landed after approval: the plan approved is {approved}, but \
+                 origin/main ({}) plans {planned}. Run `pubrel ready` on main and approve \
+                 the plan it prints",
+                base.chars().take(12).collect::<String>()
+            ));
+        }
+        println!("cutting the plan approved, {approved}");
+    }
     let tags: Vec<String> = cuts.iter().map(|c| c.cfg.git_tag(&c.release)).collect();
     let branch = format!("release/{}", tags.join("+"));
     unfinished::refuse_existing(root, &branch)?;
@@ -1046,7 +1092,7 @@ fn cut_in(
             println!("{line}");
         }
         let mut rows = checked.security;
-        rows.extend(approval.rows());
+        rows.extend(approval.rows(base));
         security.push(rows);
     }
     let date = today()?;

@@ -73,6 +73,43 @@ pub fn refuse_existing(root: &Path, branch: &str) -> Result<(), String> {
     ))
 }
 
+/// The `release/` branches on `origin` that release a tag starting with
+/// `prefix` and are not merged into `HEAD`: a release of the package cut,
+/// or being prepared, and not yet in. A branch whose tip this clone does
+/// not hold is not merged here, as far as this clone can tell.
+///
+/// # Errors
+///
+/// Returns a message if `origin` cannot be asked.
+pub fn open_releases(root: &Path, prefix: &str) -> Result<Vec<String>, String> {
+    let heads = git(
+        root,
+        &["ls-remote", "--heads", "origin", "refs/heads/release/*"],
+    )?;
+    let mut open = Vec::new();
+    for line in heads.lines() {
+        let mut parts = line.split_whitespace();
+        let (Some(tip), Some(name)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        let Some(branch) = name.strip_prefix("refs/heads/") else {
+            continue;
+        };
+        let Some(tags) = branch.strip_prefix("release/") else {
+            continue;
+        };
+        let ours = tags.split('+').any(|tag| {
+            tag.strip_prefix(prefix)
+                .is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+        });
+        let merged = git(root, &["merge-base", "--is-ancestor", tip, "HEAD"]).is_ok();
+        if ours && !merged {
+            open.push(branch.to_owned());
+        }
+    }
+    Ok(open)
+}
+
 /// What the worktree's `pub` workspace links to in the checkout's.
 const SHARED: [&str; 3] = ["objects.redb", "config", "signing.key"];
 

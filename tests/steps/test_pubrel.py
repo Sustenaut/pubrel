@@ -1089,9 +1089,44 @@ def unchanged(pkg):
     assert now == pkg.hashed, set(now.items()) ^ set(pkg.hashed.items())
 
 
-@then("the plan it prints names the commit checked out")
-def plan_names_commit(pkg, pubtest_ctx):
-    assert _printed_plan(pubtest_ctx)["plan"]["commit"] == pkg.git("rev-parse", "HEAD")
+@then("the commit it prints is the one checked out")
+def printed_commit(pkg, pubtest_ctx):
+    assert _printed_plan(pubtest_ctx)["commit"] == pkg.git("rev-parse", "HEAD")
+
+
+@when("an empty commit is pushed to main")
+@given("an empty commit is pushed to main")
+def empty_commit(pkg):
+    pkg.git("commit", "-q", "--allow-empty", "-m", "change nothing released")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@then("the plan's SHA-256 it prints is the one printed before, from another commit")
+def same_plan_other_commit(pubtest_ctx, earlier):
+    before = json.loads(earlier)
+    now = _printed_plan(pubtest_ctx)
+    assert before["commit"] != now["commit"]
+    assert before["plan_sha256"] == now["plan_sha256"], (before["packages"], now["packages"])
+
+
+@given("the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment")
+def approved_plan(pkg, monkeypatch):
+    printed = json.loads(pkg.ok(str(pkg.pubrel), "ready", "--json").stdout)
+    pkg.approved = (printed["plan_sha256"], printed["commit"])
+    monkeypatch.setenv("PUBREL_APPROVED_PLAN", printed["plan_sha256"])
+    monkeypatch.setenv("PUBREL_APPROVED_SHA", printed["commit"])
+
+
+@then("the published security record lists the approval of the plan and commit approved")
+def records_approved_plan(pkg):
+    plan, sha = pkg.approved
+    records_approval(pkg, "approved_plan", plan)
+    records_approval(pkg, "approved_sha", sha)
+
+
+@then("the published security record lists the approval \"cut_sha\" as main's commit")
+def records_cut_sha(pkg):
+    records_approval(pkg, "cut_sha", pkg.git("rev-parse", "origin/main"))
 
 
 @then("the plan's SHA-256 it prints is that of the plan's canonical JSON")
@@ -1100,7 +1135,7 @@ def plan_sha_is_canonical(pubtest_ctx):
     printed = _printed_plan(pubtest_ctx)
     # Canonical: compact, keys sorted, UTF-8 as it is -- what anyone can
     # compute again from the plan alone.
-    canonical = json.dumps(printed["plan"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    canonical = json.dumps(printed["packages"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     assert printed["plan_sha256"] == hashlib.sha256(canonical.encode()).hexdigest(), canonical
 
 
@@ -1124,4 +1159,11 @@ def same_plan(pubtest_ctx, earlier):
     before = json.loads(earlier)
     now = _printed_plan(pubtest_ctx)
     assert [r["result"] for r in before["results"]] != [r["result"] for r in now["results"]]
-    assert before["plan_sha256"] == now["plan_sha256"], (before["plan"], now["plan"])
+    assert before["plan_sha256"] == now["plan_sha256"], (before["packages"], now["packages"])
+
+
+@given(parsers.parse('"{branch}" is merged into main'))
+def branch_merged(pkg, branch: str):
+    pkg.git("checkout", "-q", "main")
+    pkg.git("merge", "-q", "--ff-only", branch)
+    pkg.git("push", "-q", "origin", "main")

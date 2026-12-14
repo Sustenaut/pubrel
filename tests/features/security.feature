@@ -62,24 +62,39 @@ Feature: A release carries a signed record of its security checks
     Then it fails
     And stderr mentions "declares security checks, but the release of demo records none"
 
-  Scenario: A release approved in CI records who approved it, and where
+  Scenario: A release approved in CI records who approved it, where, and what
     Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
     And the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
     When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
     Then it succeeds
     And the published security record lists the approval "approved_by" as "octo-cat"
     And the published security record lists the approval "approval" as "https://github.com/o/r/pull/7"
+    And the published security record lists the approval of the plan and commit approved
+    And the published security record lists the approval "cut_sha" as main's commit
     And the published security record lists the check "advisories" with "advisories ok" from "cargo-deny 9.9.9"
     And CHANGELOG.md has "approved_by: octo-cat" under "### Security checks"
 
-  Scenario: The approval may come from the environment
-    Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
-    And the unreleased changes "fixed" pushed to main
+  Scenario: The approval may come from the environment alone, and holds over a commit that changes nothing
+    Given the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
     And the environment sets "PUBREL_APPROVED_BY" to "octo-cat"
     And the environment sets "PUBREL_APPROVAL" to "https://github.com/o/r/pull/7"
+    And an empty commit is pushed to main
     When I run "pubrel prepare"
     Then it succeeds
     And the published security record lists the approval "approved_by" as "octo-cat"
+    And the published security record lists the approval "cut_sha" as main's commit
+
+  Scenario: A change that landed after the approval stops the release
+    Given the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
+    And main moves on with "added" "a change nobody approved"
+    When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
+    Then it fails
+    And stderr mentions "new changes landed after approval"
+    And the manifest states "0.1.0"
+    And origin has no branch "release/v0.1.1"
 
   Scenario: A release cut on a laptop records no approval
     Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
@@ -88,9 +103,10 @@ Feature: A release carries a signed record of its security checks
     Then it succeeds
     And the published security record lists no approval
 
-  Scenario: An approval needs both who and where
+  Scenario: An approval needs all four of who, where, what and from which commit
     Given the unreleased changes "fixed" pushed to main
-    When I run "pubrel prepare --approved-by octo-cat"
+    When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
     Then it fails
-    And stderr mentions "a release's approval needs both --approved-by and --approval"
+    And stderr mentions "a release's approval needs all of --approved-by, --approval, --approved-plan and --approved-sha"
+    And stderr mentions "missing --approved-plan, --approved-sha"
     And the manifest states "0.1.0"

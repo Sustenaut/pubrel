@@ -8,8 +8,12 @@
 //! branch, pushes nothing and publishes nothing, so CI can run it on a pull
 //! request and say what a release would be and what stands in its way.
 //!
-//! The plan has a canonical JSON form, whose SHA-256 names it: a release
-//! approved for one plan can be told from a release of another.
+//! The plan -- what each package releases, without the commit it is
+//! planned from -- has a canonical JSON form, whose SHA-256 names it. A
+//! release approved for one plan can be told from a release of another,
+//! and `prepare --approved-plan` refuses to cut one whose plan has changed
+//! since: a commit that changes nothing the release holds leaves the plan
+//! as it was, and a change recorded after the approval does not.
 
 use serde_json::{Value, json};
 
@@ -76,14 +80,22 @@ pub fn plan_sha256(plan: &Value) -> String {
     })
 }
 
-/// What `ready --json` prints: whether the release may be cut, the plan
-/// and its SHA-256 when there is one, what each check found, and each
-/// failure.
+/// What `ready --json` prints: whether the release may be cut, the commit
+/// it was planned from, the plan (its `packages`) and the plan's SHA-256
+/// when there is one, what each check found, and each failure. The commit
+/// stands beside the plan, not in it: a commit that changes nothing the
+/// release holds leaves the plan, and its approval, as they were.
 #[must_use]
-pub fn report(plan: Option<&Value>, results: &[Value], failures: &[Failure]) -> Value {
+pub fn report(
+    commit: &str,
+    plan: Option<&Value>,
+    results: &[Value],
+    failures: &[Failure],
+) -> Value {
     json!({
         "ready": failures.is_empty(),
-        "plan": plan,
+        "commit": commit,
+        "packages": plan,
         "plan_sha256": plan.map(plan_sha256),
         "results": results,
         "failures": failures
@@ -135,13 +147,19 @@ mod tests {
     // covers: ready::report
     #[test]
     fn a_report_says_ready_only_without_failures() {
-        let plan = json!({"commit": "abc"});
-        let ok = report(Some(&plan), &[], &[]);
+        let plan = json!([{"to": "1.0.1"}]);
+        let ok = report("abc", Some(&plan), &[], &[]);
         assert_eq!(ok["ready"], true);
+        assert_eq!(ok["commit"], "abc");
         assert_eq!(ok["plan_sha256"], plan_sha256(&plan));
-        let not = report(None, &[], &[Failure::from_message("nothing to release")]);
+        let not = report(
+            "abc",
+            None,
+            &[],
+            &[Failure::from_message("nothing to release")],
+        );
         assert_eq!(not["ready"], false);
-        assert_eq!(not["plan"], Value::Null);
+        assert_eq!(not["packages"], Value::Null);
         assert_eq!(not["failures"][0]["reason"], "nothing to release");
     }
 }

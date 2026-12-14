@@ -110,66 +110,114 @@ pub struct Row {
     pub result: String,
 }
 
-/// Who approved a release cut by CI, and where: recorded in the signed
-/// security claim as two rows of kind `approval`, `approved_by` and
-/// `approval`. A release cut on a laptop has none.
+/// Who approved a release cut by CI, where, and what: recorded in the
+/// signed security claim as rows of kind `approval` -- `approved_by`,
+/// `approval`, `approved_plan`, `approved_sha` and `cut_sha`. A release
+/// cut on a laptop has none.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Approval {
-    /// The approver's GitHub login and the approval's URL, when given.
-    pub given: Option<(String, String)>,
+    /// What was approved, when it was.
+    pub given: Option<Approved>,
+}
+
+/// An approval's four parts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Approved {
+    /// The approver's GitHub login.
+    pub by: String,
+    /// Where they approved it: a pull request or comment URL.
+    pub url: String,
+    /// The SHA-256 of the plan `pubrel ready` printed, which they approved.
+    pub plan: String,
+    /// The commit `ready` planned it from.
+    pub sha: String,
+}
+
+/// The flags of an approval, and the variable each falls back to.
+const PARTS: [(&str, &str); 4] = [
+    ("--approved-by", "PUBREL_APPROVED_BY"),
+    ("--approval", "PUBREL_APPROVAL"),
+    ("--approved-plan", "PUBREL_APPROVED_PLAN"),
+    ("--approved-sha", "PUBREL_APPROVED_SHA"),
+];
+
+fn hex_of(text: &str, lengths: &[usize]) -> bool {
+    lengths.contains(&text.len()) && text.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))
 }
 
 impl Approval {
-    /// The approval `--approved-by` and `--approval` give, each falling
-    /// back to its variable in `env` (`PUBREL_APPROVED_BY`,
-    /// `PUBREL_APPROVAL`); an empty value is no value.
+    /// The approval the flags give -- `--approved-by`, `--approval`,
+    /// `--approved-plan` and `--approved-sha`, in that order -- each
+    /// falling back to its variable in `env` (`PUBREL_APPROVED_BY`,
+    /// `PUBREL_APPROVAL`, `PUBREL_APPROVED_PLAN`, `PUBREL_APPROVED_SHA`);
+    /// an empty value is no value.
     ///
     /// # Errors
     ///
-    /// Returns a message if only one of the two is given, if the login is
-    /// not a GitHub login (letters, digits and inner hyphens), or if the
-    /// approval is not one `https://` URL.
+    /// Returns a message if some but not all four are given, if the login
+    /// is not a GitHub login (letters, digits and inner hyphens), if the
+    /// approval is not one `https://` URL, if the plan is not a SHA-256 in
+    /// lowercase hex, or if the commit is not a full git commit id.
     pub fn from(
-        approved_by: Option<String>,
-        approval: Option<String>,
+        flags: [Option<String>; 4],
         env: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, String> {
-        let given = |flag: Option<String>, var: &str| {
-            flag.or_else(|| env(var)).filter(|v| !v.trim().is_empty())
-        };
-        let by = given(approved_by, "PUBREL_APPROVED_BY");
-        let url = given(approval, "PUBREL_APPROVAL");
-        match (by, url) {
-            (None, None) => Ok(Self::default()),
-            (Some(by), Some(url)) => {
-                let login_ok = !by.is_empty()
-                    && by.len() <= 39
-                    && !by.starts_with('-')
-                    && !by.ends_with('-')
-                    && by.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-                if !login_ok {
-                    return Err(format!("--approved-by {by:?} is not a GitHub login"));
-                }
-                if !url.starts_with("https://") || url.chars().any(char::is_whitespace) {
-                    return Err(format!("--approval {url:?} is not an https:// URL"));
-                }
-                Ok(Self {
-                    given: Some((by, url)),
-                })
-            }
-            _ => Err(
-                "a release's approval needs both --approved-by and --approval \
-                 (or PUBREL_APPROVED_BY and PUBREL_APPROVAL)"
-                    .to_owned(),
-            ),
+        let values: Vec<Option<String>> = flags
+            .into_iter()
+            .zip(PARTS)
+            .map(|(flag, (_, var))| flag.or_else(|| env(var)).filter(|v| !v.trim().is_empty()))
+            .collect();
+        if values.iter().all(Option::is_none) {
+            return Ok(Self::default());
         }
+        let missing: Vec<&str> = values
+            .iter()
+            .zip(PARTS)
+            .filter(|(v, _)| v.is_none())
+            .map(|(_, (flag, _))| flag)
+            .collect();
+        if !missing.is_empty() {
+            return Err(format!(
+                "a release's approval needs all of --approved-by, --approval, --approved-plan \
+                 and --approved-sha (or their PUBREL_ variables); missing {}",
+                missing.join(", ")
+            ));
+        }
+        let [by, url, plan, sha] = [0, 1, 2, 3].map(|i| values[i].clone().unwrap_or_default());
+        let login_ok = by.len() <= 39
+            && !by.starts_with('-')
+            && !by.ends_with('-')
+            && by.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if !login_ok {
+            return Err(format!("--approved-by {by:?} is not a GitHub login"));
+        }
+        if !url.starts_with("https://") || url.chars().any(char::is_whitespace) {
+            return Err(format!("--approval {url:?} is not an https:// URL"));
+        }
+        if !hex_of(&plan, &[64]) {
+            return Err(format!(
+                "--approved-plan {plan:?} is not a plan's SHA-256 as `pubrel ready` prints it"
+            ));
+        }
+        if !hex_of(&sha, &[40, 64]) {
+            return Err(format!("--approved-sha {sha:?} is not a full commit id"));
+        }
+        Ok(Self {
+            given: Some(Approved { by, url, plan, sha }),
+        })
     }
 
-    /// The rows the security claim records the approval in: none without
-    /// one.
+    /// The plan's SHA-256 that was approved, if any was.
     #[must_use]
-    pub fn rows(&self) -> Vec<Row> {
-        let Some((by, url)) = &self.given else {
+    pub fn plan(&self) -> Option<&str> {
+        self.given.as_ref().map(|a| a.plan.as_str())
+    }
+
+    /// The rows the security claim records the approval in, with
+    /// `cut_sha`, the commit the release was cut from: none without one.
+    #[must_use]
+    pub fn rows(&self, cut_sha: &str) -> Vec<Row> {
+        let Some(a) = &self.given else {
             return Vec::new();
         };
         let row = |name: &str, value: &str| Row {
@@ -179,7 +227,13 @@ impl Approval {
             tool: String::new(),
             result: value.to_owned(),
         };
-        vec![row("approved_by", by), row("approval", url)]
+        vec![
+            row("approved_by", &a.by),
+            row("approval", &a.url),
+            row("approved_plan", &a.plan),
+            row("approved_sha", &a.sha),
+            row("cut_sha", cut_sha),
+        ]
     }
 }
 
@@ -621,41 +675,70 @@ mod tests {
         assert_eq!(venv_current(&other, &stale.0), Ok(()));
     }
 
-    // covers: security::Approval::from, security::Approval::rows
+    // covers: security::Approval::from, security::Approval::rows, security::Approval::plan
     #[test]
-    fn an_approval_needs_a_login_and_a_url() {
+    fn an_approval_needs_all_four_parts() {
         let none = |_: &str| None;
-        assert!(Approval::from(None, None, none).unwrap().rows().is_empty());
-        let ok = Approval::from(
-            Some("schryer".to_owned()),
-            Some("https://github.com/o/r/pull/1".to_owned()),
-            none,
-        )
-        .unwrap();
-        let rows = ok.rows();
-        assert_eq!(rows.len(), 2);
-        assert_eq!(
-            (rows[0].kind.as_str(), rows[0].name.as_str()),
-            ("approval", "approved_by")
+        let plan = "a".repeat(64);
+        let sha = "b".repeat(40);
+        let four = |by: &str, url: &str, plan: &str, sha: &str| {
+            [by, url, plan, sha].map(|v| Some(v.to_owned()))
+        };
+        assert!(
+            Approval::from([None, None, None, None], none)
+                .unwrap()
+                .rows("c")
+                .is_empty()
         );
-        assert_eq!(rows[1].result, "https://github.com/o/r/pull/1");
+        let ok = Approval::from(four("schryer", "https://x/1", &plan, &sha), none).unwrap();
+        assert_eq!(ok.plan(), Some(plan.as_str()));
+        let rows = ok.rows("cafe");
+        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "approved_by",
+                "approval",
+                "approved_plan",
+                "approved_sha",
+                "cut_sha"
+            ]
+        );
+        assert!(rows.iter().all(|r| r.kind == "approval"));
+        assert_eq!(rows[4].result, "cafe");
         // The environment stands in for a flag not given; empty is absent.
         let env = |var: &str| match var {
             "PUBREL_APPROVED_BY" => Some("a-b".to_owned()),
             "PUBREL_APPROVAL" => Some("https://x.example/1".to_owned()),
+            "PUBREL_APPROVED_PLAN" => Some("c".repeat(64)),
+            "PUBREL_APPROVED_SHA" => Some("d".repeat(40)),
             _ => None,
         };
-        assert!(Approval::from(None, None, env).unwrap().given.is_some());
+        assert!(
+            Approval::from([None, None, None, None], env)
+                .unwrap()
+                .given
+                .is_some()
+        );
         let empty = |_: &str| Some(String::new());
-        assert!(Approval::from(None, None, empty).unwrap().given.is_none());
-        assert!(Approval::from(Some("a".to_owned()), None, none).is_err());
         assert!(
-            Approval::from(Some("-a".to_owned()), Some("https://x/1".to_owned()), none).is_err()
+            Approval::from([None, None, None, None], empty)
+                .unwrap()
+                .given
+                .is_none()
         );
-        assert!(
-            Approval::from(Some("a b".to_owned()), Some("https://x/1".to_owned()), none).is_err()
-        );
-        assert!(Approval::from(Some("a".to_owned()), Some("http://x/1".to_owned()), none).is_err());
+        let partial = Approval::from([Some("a".to_owned()), None, None, None], none).unwrap_err();
+        assert!(partial.contains("missing --approval, --approved-plan, --approved-sha"));
+        for bad in [
+            four("-a", "https://x/1", &plan, &sha),
+            four("a b", "https://x/1", &plan, &sha),
+            four("a", "http://x/1", &plan, &sha),
+            four("a", "https://x/1", "abc", &sha),
+            four("a", "https://x/1", &plan.to_uppercase(), &sha),
+            four("a", "https://x/1", &plan, "main"),
+        ] {
+            assert!(Approval::from(bad, none).is_err());
+        }
     }
 
     // covers: security::run
