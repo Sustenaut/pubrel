@@ -110,3 +110,13 @@ Feature: ready says what prepare would release, and whether it may
     When I run "pubrel ready"
     Then it fails
     And stderr has a line matching "not ready: the checkout has changes git does not hold (src/lib.rs)*"
+
+  Scenario: A release merged by squashing, its branch still on origin and its tag there, is not open
+    Given the unreleased changes "fixed" pushed to main
+    And a release is cut and pushed as "release/v0.1.1" without its pull request
+    And "release/v0.1.1" is squash-merged into main and tagged "v0.1.1" on origin, its branch kept
+    And the unreleased changes "added" pushed to main
+    When I run "pubrel ready"
+    Then it succeeds
+    And it prints a line matching "demo 0.1.1 -> 0.1.2 *"
+    And origin has the branch "release/v0.1.1"

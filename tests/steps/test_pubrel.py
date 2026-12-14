@@ -1167,3 +1167,16 @@ def branch_merged(pkg, branch: str):
     pkg.git("checkout", "-q", "main")
     pkg.git("merge", "-q", "--ff-only", branch)
     pkg.git("push", "-q", "origin", "main")
+
+
+@given(parsers.parse('"{branch}" is squash-merged into main and tagged "{tag}" on origin, its branch kept'))
+def branch_squash_merged(pkg, branch: str, tag: str):
+    # As GitHub squashes a pull request: one new commit on main, whose
+    # history holds none of the branch's, which stays on origin.
+    pkg.git("checkout", "-q", "main")
+    pkg.git("merge", "-q", "--squash", branch)
+    pkg.git("commit", "-q", "-m", f"Release {tag} (squashed)")
+    pkg.git("push", "-q", "origin", "main")
+    pkg.git("tag", "-a", tag, "-m", tag)
+    pkg.git("push", "-q", "origin", tag)
+    assert pkg.run("git", "merge-base", "--is-ancestor", branch, "main").returncode != 0
