@@ -1550,14 +1550,11 @@ fn publish(package: Option<&str>, dry_run: bool) -> Result<(), String> {
         args.push("--dry-run");
     }
     println!("{} {version} from {tag} ({})", cfg.name, head.trim());
-    let status = Command::new("cargo")
-        .args(&args)
-        .current_dir(&cfg.root)
-        .status()
-        .map_err(|e| format!("cannot run cargo: {e}"))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("cargo {} failed", args.join(" ")))
-    }
+    print!("{}", run("cargo", &args, &cfg.root)?);
+    println!(
+        "{} {version}: cargo publish{} succeeded",
+        cfg.name,
+        if dry_run { " --dry-run" } else { "" }
+    );
+    Ok(())
 }
