@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`prepare --approved-by LOGIN --approval URL --approved-plan SHA256 --approved-sha COMMIT` (or the `PUBREL_APPROVED_BY`, `PUBREL_APPROVAL`, `PUBREL_APPROVED_PLAN` and `PUBREL_APPROVED_SHA` variables), all four or none: cuts a release only if origin/main plans what was approved, refusing with \"new changes landed after approval\" otherwise, and records the four and `cut_sha` as `approval` rows in its signed security claim. A release cut without them is unchanged."
+}

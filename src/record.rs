@@ -834,6 +834,8 @@ pub fn section(r: &Release) -> String {
         for row in &r.security {
             if row.kind == "fact" {
                 let _ = writeln!(out, "- {}: `{}`", row.name, row.result);
+            } else if row.kind == "approval" {
+                let _ = writeln!(out, "- {}: {}", row.name, row.result);
             } else if row.tool.is_empty() {
                 let _ = writeln!(out, "- {}: `{}` -- {}", row.name, row.command, row.result);
             } else {

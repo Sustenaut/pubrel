@@ -30,6 +30,7 @@ scenarios("../features/cli.feature")
 scenarios("../features/withdraw.feature")
 scenarios("../features/unfinished.feature")
 scenarios("../features/fragments.feature")
+scenarios("../features/ready.feature")
 
 
 # --- givens ------------------------------------------------------------------
@@ -369,6 +370,18 @@ def records_check(pkg, name: str, result: str, tool: str):
     rows = security_rows(pkg)
     assert any(r[0] == "check" and r[1] == name and r[3] == tool and r[4] == result
                for r in rows), rows
+
+
+@then(parsers.parse('the published security record lists the approval "{name}" as "{value}"'))
+def records_approval(pkg, name: str, value: str):
+    rows = security_rows(pkg)
+    assert any(r[0] == "approval" and r[1] == name and r[4] == value for r in rows), rows
+
+
+@then("the published security record lists no approval")
+def records_no_approval(pkg):
+    rows = security_rows(pkg)
+    assert not any(r[0] == "approval" for r in rows), rows
 
 
 @then(parsers.parse('the published security record lists the fact "{name}" as "{value}"'))
@@ -1059,3 +1072,111 @@ def no_venv_committed(pkg):
 @then(parsers.parse('origin has the branch "{branch}"'))
 def origin_has_branch(pkg, branch: str):
     assert pkg.git("ls-remote", "--heads", "origin", branch) != ""
+
+
+# --- ready -------------------------------------------------------------------
+
+
+def _printed_plan(pubtest_ctx) -> dict:
+    return json.loads(pubtest_ctx.outcome.stdout)
+
+
+@then("this checkout, its signing key and its store are unchanged")
+def unchanged(pkg):
+    # Stricter than after a prepare: ready publishes nothing, so pub's store
+    # is as it was too.
+    now = _hashes(pkg)
+    assert now == pkg.hashed, set(now.items()) ^ set(pkg.hashed.items())
+
+
+@then("the commit it prints is the one checked out")
+def printed_commit(pkg, pubtest_ctx):
+    assert _printed_plan(pubtest_ctx)["commit"] == pkg.git("rev-parse", "HEAD")
+
+
+@when("an empty commit is pushed to main")
+@given("an empty commit is pushed to main")
+def empty_commit(pkg):
+    pkg.git("commit", "-q", "--allow-empty", "-m", "change nothing released")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@then("the plan's SHA-256 it prints is the one printed before, from another commit")
+def same_plan_other_commit(pubtest_ctx, earlier):
+    before = json.loads(earlier)
+    now = _printed_plan(pubtest_ctx)
+    assert before["commit"] != now["commit"]
+    assert before["plan_sha256"] == now["plan_sha256"], (before["packages"], now["packages"])
+
+
+@given("the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment")
+def approved_plan(pkg, monkeypatch):
+    printed = json.loads(pkg.ok(str(pkg.pubrel), "ready", "--json").stdout)
+    pkg.approved = (printed["plan_sha256"], printed["commit"])
+    monkeypatch.setenv("PUBREL_APPROVED_PLAN", printed["plan_sha256"])
+    monkeypatch.setenv("PUBREL_APPROVED_SHA", printed["commit"])
+
+
+@then("the published security record lists the approval of the plan and commit approved")
+def records_approved_plan(pkg):
+    plan, sha = pkg.approved
+    records_approval(pkg, "approved_plan", plan)
+    records_approval(pkg, "approved_sha", sha)
+
+
+@then("the published security record lists the approval \"cut_sha\" as main's commit")
+def records_cut_sha(pkg):
+    records_approval(pkg, "cut_sha", pkg.git("rev-parse", "origin/main"))
+
+
+@then("the plan's SHA-256 it prints is that of the plan's canonical JSON")
+def plan_sha_is_canonical(pubtest_ctx):
+    import hashlib  # noqa: PLC0415
+    printed = _printed_plan(pubtest_ctx)
+    # Canonical: compact, keys sorted, UTF-8 as it is -- what anyone can
+    # compute again from the plan alone.
+    canonical = json.dumps(printed["packages"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    assert printed["plan_sha256"] == hashlib.sha256(canonical.encode()).hexdigest(), canonical
+
+
+@given(parsers.parse('release.json declares the security fact "{name}" that prints the variable "{var}"'))
+def fact_prints_variable(pkg, name: str, var: str):
+    declare(pkg, "facts", {"name": name, "run": f'echo "${var}"'})
+
+
+@given(parsers.parse('pubrel "{args}" has run, and what it printed is kept'), target_fixture="earlier")
+def has_run_kept(pkg, args: str):
+    return pkg.ok(str(pkg.pubrel), *shlex.split(args)).stdout
+
+
+@when(parsers.parse('the variable "{name}" is now "{value}"'))
+def variable_now(monkeypatch, name: str, value: str):
+    monkeypatch.setenv(name, value)
+
+
+@then("the plan's SHA-256 it prints is the one printed before")
+def same_plan(pubtest_ctx, earlier):
+    before = json.loads(earlier)
+    now = _printed_plan(pubtest_ctx)
+    assert [r["result"] for r in before["results"]] != [r["result"] for r in now["results"]]
+    assert before["plan_sha256"] == now["plan_sha256"], (before["packages"], now["packages"])
+
+
+@given(parsers.parse('"{branch}" is merged into main'))
+def branch_merged(pkg, branch: str):
+    pkg.git("checkout", "-q", "main")
+    pkg.git("merge", "-q", "--ff-only", branch)
+    pkg.git("push", "-q", "origin", "main")
+
+
+@given(parsers.parse('"{branch}" is squash-merged into main and tagged "{tag}" on origin, its branch kept'))
+def branch_squash_merged(pkg, branch: str, tag: str):
+    # As GitHub squashes a pull request: one new commit on main, whose
+    # history holds none of the branch's, which stays on origin.
+    pkg.git("checkout", "-q", "main")
+    pkg.git("merge", "-q", "--squash", branch)
+    pkg.git("commit", "-q", "-m", f"Release {tag} (squashed)")
+    pkg.git("push", "-q", "origin", "main")
+    pkg.git("tag", "-a", tag, "-m", tag)
+    pkg.git("push", "-q", "origin", tag)
+    assert pkg.run("git", "merge-base", "--is-ancestor", branch, "main").returncode != 0

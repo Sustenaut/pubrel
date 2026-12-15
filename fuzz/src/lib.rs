@@ -10,6 +10,8 @@
 pub mod manifest;
 #[path = "../../src/published.rs"]
 pub mod published;
+#[path = "../../src/ready.rs"]
+pub mod ready;
 #[path = "../../src/record.rs"]
 pub mod record;
 #[path = "../../src/security.rs"]

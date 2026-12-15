@@ -73,6 +73,67 @@ pub fn refuse_existing(root: &Path, branch: &str) -> Result<(), String> {
     ))
 }
 
+/// The `release/` branches on `origin` that release a tag starting with
+/// `prefix` and are not done: a release of the package cut, or being
+/// prepared, and not yet in. A branch is done when every tag its name
+/// carries (`release/<tag>[+<tag>...]`) is on `origin` -- a release merged
+/// by squashing leaves a branch whose tip is in no history of main, and
+/// its tag says it was released -- or when its tip is merged into `HEAD`.
+/// A branch neither says, of a tip this clone does not hold, is open, as
+/// far as this clone can tell.
+///
+/// # Errors
+///
+/// Returns a message if `origin` cannot be asked.
+pub fn open_releases(root: &Path, prefix: &str) -> Result<Vec<String>, String> {
+    let heads = git(
+        root,
+        &["ls-remote", "--heads", "origin", "refs/heads/release/*"],
+    )?;
+    let listed = git(root, &["ls-remote", "--tags", "origin"])?;
+    let tags = remote_tags(&listed);
+    let mut open = Vec::new();
+    for line in heads.lines() {
+        let mut parts = line.split_whitespace();
+        let (Some(tip), Some(name)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        let Some(branch) = name.strip_prefix("refs/heads/") else {
+            continue;
+        };
+        let Some(carried) = branch.strip_prefix("release/") else {
+            continue;
+        };
+        let ours = carried.split('+').any(|tag| {
+            tag.strip_prefix(prefix)
+                .is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+        });
+        if !ours || released(&tags, carried) {
+            continue;
+        }
+        if git(root, &["merge-base", "--is-ancestor", tip, "HEAD"]).is_err() {
+            open.push(branch.to_owned());
+        }
+    }
+    Ok(open)
+}
+
+/// The tag names `git ls-remote --tags` lists, a peeled `^{}` line as its
+/// tag.
+fn remote_tags(listed: &str) -> std::collections::HashSet<String> {
+    listed
+        .lines()
+        .filter_map(|l| l.split_whitespace().nth(1)?.strip_prefix("refs/tags/"))
+        .map(|t| t.strip_suffix("^{}").unwrap_or(t).to_owned())
+        .collect()
+}
+
+/// Whether every tag a release branch's name carries, `<tag>[+<tag>...]`,
+/// is among `tags`.
+fn released(tags: &std::collections::HashSet<String>, carried: &str) -> bool {
+    carried.split('+').all(|tag| tags.contains(tag))
+}
+
 /// What the worktree's `pub` workspace links to in the checkout's.
 const SHARED: [&str; 3] = ["objects.redb", "config", "signing.key"];
 
@@ -747,4 +808,24 @@ fn claims_elsewhere(root: &Path, ours: &[String]) -> Result<Vec<String>, String>
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // covers: unfinished::remote_tags, unfinished::released
+    // A release merged by squashing is known by its tags, every one of
+    // them for a release of several packages.
+    #[test]
+    fn a_release_whose_tags_are_on_origin_is_done() {
+        let tags = remote_tags(
+            "aaa\trefs/tags/v0.7.0\nbbb\trefs/tags/v0.7.1\nccc\trefs/tags/v0.7.1^{}\n\
+             ddd\trefs/tags/algo-v1.0.0\n",
+        );
+        assert!(released(&tags, "v0.7.1"));
+        assert!(released(&tags, "v0.7.0+algo-v1.0.0"));
+        assert!(!released(&tags, "v0.7.0+algo-v1.0.1"));
+        assert!(!released(&tags, "v0.9.3"));
+    }
 }

@@ -15,6 +15,8 @@ use std::process::Command;
 
 use serde_json::Value;
 
+use crate::ready::Failure;
+
 /// A command a release must pass.
 #[derive(Debug, Clone)]
 pub struct Check {
@@ -106,6 +108,133 @@ pub struct Row {
     /// For a check, the tool's summary: the last line it printed. For a
     /// fact, its value: the first line printed.
     pub result: String,
+}
+
+/// Who approved a release cut by CI, where, and what: recorded in the
+/// signed security claim as rows of kind `approval` -- `approved_by`,
+/// `approval`, `approved_plan`, `approved_sha` and `cut_sha`. A release
+/// cut on a laptop has none.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Approval {
+    /// What was approved, when it was.
+    pub given: Option<Approved>,
+}
+
+/// An approval's four parts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Approved {
+    /// The approver's GitHub login.
+    pub by: String,
+    /// Where they approved it: a pull request or comment URL.
+    pub url: String,
+    /// The SHA-256 of the plan `pubrel ready` printed, which they approved.
+    pub plan: String,
+    /// The commit `ready` planned it from.
+    pub sha: String,
+}
+
+/// The flags of an approval, and the variable each falls back to.
+const PARTS: [(&str, &str); 4] = [
+    ("--approved-by", "PUBREL_APPROVED_BY"),
+    ("--approval", "PUBREL_APPROVAL"),
+    ("--approved-plan", "PUBREL_APPROVED_PLAN"),
+    ("--approved-sha", "PUBREL_APPROVED_SHA"),
+];
+
+fn hex_of(text: &str, lengths: &[usize]) -> bool {
+    lengths.contains(&text.len()) && text.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))
+}
+
+impl Approval {
+    /// The approval the flags give -- `--approved-by`, `--approval`,
+    /// `--approved-plan` and `--approved-sha`, in that order -- each
+    /// falling back to its variable in `env` (`PUBREL_APPROVED_BY`,
+    /// `PUBREL_APPROVAL`, `PUBREL_APPROVED_PLAN`, `PUBREL_APPROVED_SHA`);
+    /// an empty value is no value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if some but not all four are given, if the login
+    /// is not a GitHub login (letters, digits and inner hyphens), if the
+    /// approval is not one `https://` URL, if the plan is not a SHA-256 in
+    /// lowercase hex, or if the commit is not a full git commit id.
+    pub fn from(
+        flags: [Option<String>; 4],
+        env: impl Fn(&str) -> Option<String>,
+    ) -> Result<Self, String> {
+        let values: Vec<Option<String>> = flags
+            .into_iter()
+            .zip(PARTS)
+            .map(|(flag, (_, var))| flag.or_else(|| env(var)).filter(|v| !v.trim().is_empty()))
+            .collect();
+        if values.iter().all(Option::is_none) {
+            return Ok(Self::default());
+        }
+        let missing: Vec<&str> = values
+            .iter()
+            .zip(PARTS)
+            .filter(|(v, _)| v.is_none())
+            .map(|(_, (flag, _))| flag)
+            .collect();
+        if !missing.is_empty() {
+            return Err(format!(
+                "a release's approval needs all of --approved-by, --approval, --approved-plan \
+                 and --approved-sha (or their PUBREL_ variables); missing {}",
+                missing.join(", ")
+            ));
+        }
+        let [by, url, plan, sha] = [0, 1, 2, 3].map(|i| values[i].clone().unwrap_or_default());
+        let login_ok = by.len() <= 39
+            && !by.starts_with('-')
+            && !by.ends_with('-')
+            && by.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if !login_ok {
+            return Err(format!("--approved-by {by:?} is not a GitHub login"));
+        }
+        if !url.starts_with("https://") || url.chars().any(char::is_whitespace) {
+            return Err(format!("--approval {url:?} is not an https:// URL"));
+        }
+        if !hex_of(&plan, &[64]) {
+            return Err(format!(
+                "--approved-plan {plan:?} is not a plan's SHA-256 as `pubrel ready` prints it"
+            ));
+        }
+        if !hex_of(&sha, &[40, 64]) {
+            return Err(format!("--approved-sha {sha:?} is not a full commit id"));
+        }
+        Ok(Self {
+            given: Some(Approved { by, url, plan, sha }),
+        })
+    }
+
+    /// The plan's SHA-256 that was approved, if any was.
+    #[must_use]
+    pub fn plan(&self) -> Option<&str> {
+        self.given.as_ref().map(|a| a.plan.as_str())
+    }
+
+    /// The rows the security claim records the approval in, with
+    /// `cut_sha`, the commit the release was cut from: none without one.
+    #[must_use]
+    pub fn rows(&self, cut_sha: &str) -> Vec<Row> {
+        let Some(a) = &self.given else {
+            return Vec::new();
+        };
+        let row = |name: &str, value: &str| Row {
+            kind: "approval".to_owned(),
+            name: name.to_owned(),
+            command: String::new(),
+            tool: String::new(),
+            result: value.to_owned(),
+        };
+        vec![
+            row("approved_by", &a.by),
+            row("approval", &a.url),
+            row("approved_plan", &a.plan),
+            row("approved_sha", &a.sha),
+            row("cut_sha", cut_sha),
+        ]
+    }
 }
 
 /// The release being cut, which every check and fact is told through its
@@ -282,47 +411,57 @@ fn venv_current(declared: &Declared, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Run every declared check and fact in `dir`.
+/// Run every declared check and fact in `dir`, saying each check as it
+/// starts through `say`.
 ///
 /// A check's result is the last line it printed to stdout, and a fact's
 /// value or a tool's version is the first. Each falls back to stderr only
 /// when stdout is empty. Every command sees the release being cut in
-/// `PUBREL_PACKAGE` and `PUBREL_VERSION`.
+/// `PUBREL_PACKAGE` and `PUBREL_VERSION`. Every check runs, even after one
+/// fails, so a failure lists each check that failed; facts are read only
+/// once every check has passed.
 ///
 /// # Errors
 ///
-/// Returns a message naming `make venv` if a check runs a tool from `.venv`
-/// whose installed version is not the one `tests/requirements.lock` pins.
-/// Returns a message, with the end of its output, if a check exits
-/// non-zero; a message if a fact's command exits non-zero; and a message if
-/// `sh` cannot be started for any command. A check's `version` command
-/// that exits non-zero is not an error: its first line is recorded as it
-/// is. A release is cut only when this succeeds.
+/// Returns a failure naming `make venv` if a check runs a tool from `.venv`
+/// whose installed version is not the one `tests/requirements.lock` pins,
+/// and runs nothing. Returns a failure for each check that exits non-zero,
+/// with the end of its output; one if a fact's command exits non-zero; and
+/// one if `sh` cannot be started for a command. A check's `version`
+/// command that exits non-zero is not an error: its first line is recorded
+/// as it is. A release is cut only when this succeeds.
 pub fn run(
     declared: &Declared,
     dir: &Path,
     package: &str,
     version: &str,
-) -> Result<Vec<Row>, String> {
+    say: &dyn Fn(&str),
+) -> Result<Vec<Row>, Vec<Failure>> {
     let release = Release { package, version };
-    venv_current(declared, dir)?;
+    let one = |message: String| vec![Failure::from_message(&message)];
+    venv_current(declared, dir).map_err(one)?;
     let mut rows = Vec::new();
+    let mut failures = Vec::new();
     for check in &declared.checks {
-        println!("security check {}: {}", check.name, check.run);
-        let output = shell(&check.run, dir, release)?;
+        say(&format!("security check {}: {}", check.name, check.run));
+        let output = shell(&check.run, dir, release).map_err(one)?;
         if !output.ok {
             let both = output.both();
             let tail: Vec<&str> = both.lines().rev().take(12).collect();
             let tail: Vec<&str> = tail.into_iter().rev().collect();
-            return Err(format!(
-                "security check `{}` failed, so nothing is released:\n{}{}",
-                check.name,
-                tail.join("\n"),
-                next_step(check, &both, package, dir)
-            ));
+            let next = next_step(check, &both, package, dir);
+            failures.push(Failure {
+                reason: format!(
+                    "security check `{}` failed, so nothing is released: {}",
+                    check.name,
+                    last_line(&both)
+                ),
+                detail: format!("{}{next}", tail.join("\n")),
+            });
+            continue;
         }
         let tool = match &check.version {
-            Some(command) => first_line(shell(command, dir, release)?.result()),
+            Some(command) => first_line(shell(command, dir, release).map_err(one)?.result()),
             None => String::new(),
         };
         rows.push(Row {
@@ -333,13 +472,16 @@ pub fn run(
             result: last_line(output.result()),
         });
     }
+    if !failures.is_empty() {
+        return Err(failures);
+    }
     for fact in &declared.facts {
-        let output = shell(&fact.run, dir, release)?;
+        let output = shell(&fact.run, dir, release).map_err(one)?;
         if !output.ok {
-            return Err(format!(
+            return Err(one(format!(
                 "security fact `{}` could not be read: `{}` failed",
                 fact.name, fact.run
-            ));
+            )));
         }
         rows.push(Row {
             kind: "fact".to_owned(),
@@ -508,7 +650,9 @@ mod tests {
             facts: Vec::new(),
         };
         let stale = Repo::new("0.15.2", Some("0.9.1"));
-        let err = run(&declared, &stale.0, "demo", "1.2.3").unwrap_err();
+        let err = crate::ready::messages(
+            &run(&declared, &stale.0, "demo", "1.2.3", &|_| {}).unwrap_err(),
+        );
         assert!(err.contains(".venv has pubrules 0.9.1, but tests/requirements.lock pins 0.15.2"));
         assert!(err.contains("make venv"));
         let missing = Repo::new("0.15.2", None);
@@ -529,6 +673,98 @@ mod tests {
             facts: Vec::new(),
         };
         assert_eq!(venv_current(&other, &stale.0), Ok(()));
+    }
+
+    // covers: security::Approval::from, security::Approval::rows, security::Approval::plan
+    #[test]
+    fn an_approval_needs_all_four_parts() {
+        let none = |_: &str| None;
+        let plan = "a".repeat(64);
+        let sha = "b".repeat(40);
+        let four = |by: &str, url: &str, plan: &str, sha: &str| {
+            [by, url, plan, sha].map(|v| Some(v.to_owned()))
+        };
+        assert!(
+            Approval::from([None, None, None, None], none)
+                .unwrap()
+                .rows("c")
+                .is_empty()
+        );
+        let ok = Approval::from(four("schryer", "https://x/1", &plan, &sha), none).unwrap();
+        assert_eq!(ok.plan(), Some(plan.as_str()));
+        let rows = ok.rows("cafe");
+        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "approved_by",
+                "approval",
+                "approved_plan",
+                "approved_sha",
+                "cut_sha"
+            ]
+        );
+        assert!(rows.iter().all(|r| r.kind == "approval"));
+        assert_eq!(rows[4].result, "cafe");
+        // The environment stands in for a flag not given; empty is absent.
+        let env = |var: &str| match var {
+            "PUBREL_APPROVED_BY" => Some("a-b".to_owned()),
+            "PUBREL_APPROVAL" => Some("https://x.example/1".to_owned()),
+            "PUBREL_APPROVED_PLAN" => Some("c".repeat(64)),
+            "PUBREL_APPROVED_SHA" => Some("d".repeat(40)),
+            _ => None,
+        };
+        assert!(
+            Approval::from([None, None, None, None], env)
+                .unwrap()
+                .given
+                .is_some()
+        );
+        let empty = |_: &str| Some(String::new());
+        assert!(
+            Approval::from([None, None, None, None], empty)
+                .unwrap()
+                .given
+                .is_none()
+        );
+        let partial = Approval::from([Some("a".to_owned()), None, None, None], none).unwrap_err();
+        assert!(partial.contains("missing --approval, --approved-plan, --approved-sha"));
+        for bad in [
+            four("-a", "https://x/1", &plan, &sha),
+            four("a b", "https://x/1", &plan, &sha),
+            four("a", "http://x/1", &plan, &sha),
+            four("a", "https://x/1", "abc", &sha),
+            four("a", "https://x/1", &plan.to_uppercase(), &sha),
+            four("a", "https://x/1", &plan, "main"),
+        ] {
+            assert!(Approval::from(bad, none).is_err());
+        }
+    }
+
+    // covers: security::run
+    // Every check runs, so a failure lists each check that failed.
+    #[test]
+    fn every_failing_check_is_reported() {
+        let failing = |name: &str| Check {
+            name: name.to_owned(),
+            run: format!("echo '{name} broke' >&2; exit 1"),
+            version: None,
+        };
+        let declared = Declared {
+            checks: vec![failing("one"), failing("two")],
+            facts: Vec::new(),
+        };
+        let said = std::cell::RefCell::new(Vec::new());
+        let failures = run(&declared, &std::env::temp_dir(), "demo", "1.2.3", &|l| {
+            said.borrow_mut().push(l.to_owned());
+        })
+        .unwrap_err();
+        assert_eq!(said.borrow().len(), 2);
+        assert_eq!(failures.len(), 2);
+        assert_eq!(
+            failures[1].reason,
+            "security check `two` failed, so nothing is released: two broke"
+        );
     }
 
     // covers: security::Declared::from_json, security::Declared::is_empty
