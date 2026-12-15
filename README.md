@@ -72,6 +72,7 @@ deletes it. Reading it will be dropped in a later release.
 | `prepare --all [--no-pr]` | Cuts one release of every package with unreleased changes, in one pull request, in dependency order. See [Releasing several packages at once](#releasing-several-packages-at-once). |
 | `prepare ... --approved-by LOGIN --approval URL --approved-plan SHA256 --approved-sha COMMIT` | Cuts a release in CI only if `origin/main` plans what was approved, and records who approved it, where, which plan and from which commit in its signed `security` claim. `PUBREL_APPROVED_BY`, `PUBREL_APPROVAL`, `PUBREL_APPROVED_PLAN` and `PUBREL_APPROVED_SHA` stand in for the flags. A release cut without them records no approval. See [Approval](#approval). |
 | `ready [--all] [--json]` | Says what `prepare` would release from the commit checked out, and runs every check `prepare` runs before it signs, with no key, branch, push or publish. See [Ready to release](#ready-to-release). |
+| `publish [--dry-run]` | `cargo publish --locked` of a `cargo-package` release, only from its tag. See [Publishing a crate](#publishing-a-crate). |
 | `withdraw PR\|BRANCH` | After a release's pull request is closed unmerged: keeps `pub` from publishing its objects again. See [Withdrawing a release](#withdrawing-a-release). |
 | `withdraw --unfinished [BRANCH]` | Clears what a `prepare` that was killed left: its worktree, its branch and its claim on `origin`. See [Where a prepare works](#where-a-prepare-works-and-one-that-does-not-finish). |
 | `changelog` | Regenerates each package's changelog from its package publet. |
@@ -405,6 +406,30 @@ a `release/` branch on `origin` that is not merged into the commit checked
 out: a release already cut, or being prepared. `ready` checks the tree it
 is run in; `prepare` checks `origin/main`, so CI runs `ready` on a checkout
 of main.
+
+## Publishing a crate
+
+A registry such as crates.io takes a version once. `cargo publish` run from
+any commit but the release's would put bytes under that version that no
+signed release record describes, and they could not be replaced. So after
+CI's `pubrel tag` has tagged a release, publish it with `pubrel publish`,
+which refuses, before cargo runs, unless:
+
+- the package is a `cargo-package`, one crate;
+- the checkout holds nothing git does not, which cargo would package too;
+- the manifest's version is one the package publet records as released;
+- `HEAD` is the commit that version's tag names.
+
+```console
+$ git fetch --tags origin && git switch --detach v0.1.1
+$ pubrel publish --dry-run
+$ pubrel publish
+```
+
+It then runs `cargo publish --locked --manifest-path MANIFEST`, with
+`--dry-run` when asked. `prepare` also refreshes `fuzz/Cargo.lock`, where
+cargo-fuzz's workspace records the crate, along with the other locks, so a
+release leaves no lock naming the version before.
 
 ## API checks
 

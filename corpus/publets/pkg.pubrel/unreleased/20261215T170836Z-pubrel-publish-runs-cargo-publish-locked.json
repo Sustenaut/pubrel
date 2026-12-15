@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pubrel publish runs cargo publish --locked for a cargo-package release only from a clean checkout whose HEAD is the commit the manifest version's tag names, of a version the package publet records as released; --dry-run passes through."
+}

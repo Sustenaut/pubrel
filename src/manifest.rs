@@ -199,6 +199,7 @@ pub fn refresh_lock(
         Kind::Pyproject => return Ok(()),
         Kind::Npm => return refresh_npm_lock(&root.join(manifest), version),
     };
+    refresh_fuzz_lock(root, name);
     if !root.join("Cargo.lock").exists() {
         return Ok(());
     }
@@ -211,6 +212,29 @@ pub fn refresh_lock(
         Ok(())
     } else {
         Err(format!("cargo {} failed", args.join(" ")))
+    }
+}
+
+/// Refresh `fuzz/Cargo.lock`, cargo-fuzz's own workspace, where it records
+/// the crate `name`: otherwise every release leaves it naming the version
+/// before. It is not what is released, and `cargo fuzz build` rewrites a
+/// stale one, so a refresh that fails is said and nothing more.
+fn refresh_fuzz_lock(root: &Path, name: &str) {
+    let fuzz = root.join("fuzz");
+    let Ok(lock) = std::fs::read_to_string(fuzz.join("Cargo.lock")) else {
+        return;
+    };
+    if !lock.contains(&format!("name = \"{name}\"\n")) {
+        return;
+    }
+    let refreshed = Command::new("cargo")
+        .args(["update", "-p", name, "--offline"])
+        .current_dir(&fuzz)
+        .status();
+    if !refreshed.is_ok_and(|s| s.success()) {
+        eprintln!(
+            "warning: fuzz/Cargo.lock was not refreshed (cargo update -p {name} --offline failed there)"
+        );
     }
 }
 

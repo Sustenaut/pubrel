@@ -59,6 +59,10 @@ usage: pubrel <command> [--package NAME]
   ready [--all] [--json]  what prepare would release from this commit, and
                           every check it runs before signing; no key, no
                           branch, no push. Fails with a line per reason
+  publish [--dry-run]     cargo publish a cargo-package release, only from
+                          its tag: a clean checkout whose HEAD is the commit
+                          the manifest version's tag names, a version the
+                          package publet records as released
   withdraw PR|BRANCH      after closing a release's pull request unmerged:
                           keep pub from publishing its objects again
   withdraw --unfinished [BRANCH]
@@ -132,6 +136,7 @@ fn main() -> ExitCode {
         ),
         Some("changelog") => changelog(),
         Some("tag") => tag(),
+        Some("publish") => publish(package, args.iter().any(|a| a == "--dry-run")),
         _ => Err(USAGE.to_owned()),
     };
     match result {
@@ -1480,4 +1485,79 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
     println!("tagged and released {tag}");
     jsdelivr::refresh(&cfg.root, &tag, &version, &cfg.jsdelivr);
     Ok(())
+}
+
+/// `cargo publish` one crate's release, and only that: from a checkout with
+/// nothing git does not hold, whose `HEAD` is the commit the manifest
+/// version's tag names, of a version the package publet records as
+/// released. A registry such as crates.io takes a version once, so a
+/// publish from any other commit would put bytes under the version that
+/// no signed release record describes.
+fn publish(package: Option<&str>, dry_run: bool) -> Result<(), String> {
+    let cfg = config(package)?;
+    if cfg.kind != Kind::CargoPackage {
+        return Err(format!(
+            "pubrel publish publishes one crate, a `cargo-package` in release.json; {} is not one",
+            cfg.name
+        ));
+    }
+    let status = run("git", &["status", "--porcelain"], &cfg.root)?;
+    if !status.trim().is_empty() {
+        return Err(format!(
+            "not published: this checkout has changes git does not hold, which cargo would \
+             package too:\n{}",
+            status.trim_end()
+        ));
+    }
+    let version = cfg.manifest_version()?;
+    let tag = cfg.git_tag(&version);
+    let lock = lock_text(&cfg);
+    if record::published_version(&cfg, lock.as_deref())?.as_ref() != Some(&version) {
+        return Err(format!(
+            "not published: {version}, the version {} states, is not a published release of {}",
+            cfg.manifest.display(),
+            cfg.package
+        ));
+    }
+    let tagged = run(
+        "git",
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/tags/{tag}^{{commit}}"),
+        ],
+        &cfg.root,
+    )
+    .map_err(|_| {
+        format!(
+            "not published: there is no tag {tag} here; `git fetch --tags origin`, \
+             or wait for CI's `pubrel tag` to make it"
+        )
+    })?;
+    let head = run("git", &["rev-parse", "HEAD"], &cfg.root)?;
+    if tagged.trim() != head.trim() {
+        return Err(format!(
+            "not published: HEAD is {}, and {tag} is {}; `git switch --detach {tag}` and run \
+             it again",
+            head.trim(),
+            tagged.trim()
+        ));
+    }
+    let manifest = cfg.manifest.to_string_lossy().into_owned();
+    let mut args = vec!["publish", "--locked", "--manifest-path", manifest.as_str()];
+    if dry_run {
+        args.push("--dry-run");
+    }
+    println!("{} {version} from {tag} ({})", cfg.name, head.trim());
+    let status = Command::new("cargo")
+        .args(&args)
+        .current_dir(&cfg.root)
+        .status()
+        .map_err(|e| format!("cannot run cargo: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("cargo {} failed", args.join(" ")))
+    }
 }
