@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "`prepare` runs every security check before it reports a failure, and names each that failed, rather than stopping at the first."
-}
