@@ -76,6 +76,13 @@ def released_again(pkg, category: str, change: str):
 
 @given(parsers.parse('the tag "{tag}" already exists'))
 def tag_exists(pkg, tag: str):
+    # As CI's `pubrel tag` makes it: on origin too.
+    pkg.git("tag", tag)
+    pkg.git("push", "-q", "origin", tag)
+
+
+@given(parsers.parse('the tag "{tag}" exists here and not on origin'))
+def tag_here_only(pkg, tag: str):
     pkg.git("tag", tag)
 
 

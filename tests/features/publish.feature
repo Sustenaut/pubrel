@@ -36,6 +36,15 @@ Feature: A crate is published only from its release's tag
     And stderr mentions "git switch --detach v0.1.0"
     And "cargo" was not run
 
+  Scenario: A tag only this clone holds is not published
+    Given a cargo package released at version "0.1.0"
+    And the tag "v0.1.0" exists here and not on origin
+    And a stand-in "cargo"
+    When I run "pubrel publish"
+    Then it fails
+    And stderr mentions "origin has no tag v0.1.0"
+    And "cargo" was not run
+
   Scenario: A version with no tag is not published
     Given a cargo package released at version "0.1.0"
     And a stand-in "cargo"

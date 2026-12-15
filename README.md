@@ -418,7 +418,8 @@ which refuses, before cargo runs, unless:
 - the package is a `cargo-package`, one crate;
 - the checkout holds nothing git does not, which cargo would package too;
 - the manifest's version is one the package publet records as released;
-- `HEAD` is the commit that version's tag names.
+- `HEAD` is the commit that version's tag names, here and on `origin`,
+  so a local tag of the same name cannot stand in for the one CI made.
 
 ```console
 $ git fetch --tags origin && git switch --detach v0.1.1

@@ -1544,6 +1544,45 @@ fn publish(package: Option<&str>, dry_run: bool) -> Result<(), String> {
             tagged.trim()
         ));
     }
+    // The tag CI made is the one on origin: a local tag of the same name
+    // that names another commit is not the release.
+    let remote = run(
+        "git",
+        &[
+            "ls-remote",
+            "--tags",
+            "origin",
+            &format!("refs/tags/{tag}^{{}}"),
+            &format!("refs/tags/{tag}"),
+        ],
+        &cfg.root,
+    )?;
+    let on_origin =
+        remote
+            .lines()
+            .filter_map(|l| l.split_once('\t'))
+            .fold(None, |found, (sha, name)| {
+                if name.ends_with("^{}") || found.is_none() {
+                    Some(sha.to_owned())
+                } else {
+                    found
+                }
+            });
+    match on_origin {
+        Some(sha) if sha == head.trim() => {}
+        Some(sha) => {
+            return Err(format!(
+                "not published: {tag} on origin is {sha}, and here it is {}; \
+                 `git fetch --tags --force origin` and run it again",
+                head.trim()
+            ));
+        }
+        None => {
+            return Err(format!(
+                "not published: origin has no tag {tag}; wait for CI's `pubrel tag` to make it"
+            ));
+        }
+    }
     let manifest = cfg.manifest.to_string_lossy().into_owned();
     let mut args = vec!["publish", "--locked", "--manifest-path", manifest.as_str()];
     if dry_run {
