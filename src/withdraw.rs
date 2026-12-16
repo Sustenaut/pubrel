@@ -19,12 +19,28 @@ use std::process::Command;
 
 use crate::record::Config;
 
-/// The commit a release record names: `… from commit <sha> …`.
+/// The commit a release record names, when `content` is one of the two
+/// records `prepare` writes, and nothing else:
+///
+/// - identity: `<name> <version> is released as <tag> from commit <sha>.`
+/// - release: `<name> <version> was released on <date> from commit <sha> with these changes.`
+///
+/// A summary or a change is free text, and may name a commit without being
+/// a release record: only these exact shapes count.
 #[must_use]
 pub fn commit_named(content: &str) -> Option<&str> {
-    let rest = content.split(" from commit ").nth(1)?;
-    let word = rest.split_whitespace().next()?;
-    Some(word.trim_end_matches('.'))
+    let (head, tail) = content.split_once(" from commit ")?;
+    let words: Vec<&str> = head.split(' ').collect();
+    if !matches!(
+        words.as_slice(),
+        [_, _, "is", "released", "as", _] | [_, _, "was", "released", "on", _]
+    ) {
+        return None;
+    }
+    let sha = tail
+        .strip_suffix(" with these changes.")
+        .or_else(|| tail.strip_suffix('.'))?;
+    (!sha.is_empty() && sha.chars().all(|c| c.is_ascii_hexdigit())).then_some(sha)
 }
 
 /// The release records among `objects` that name a commit other than
@@ -353,6 +369,17 @@ mod tests {
         assert_eq!(commit_named(identity), Some("abc123"));
         assert_eq!(commit_named(release), Some("abc123"));
         assert_eq!(commit_named("pubrel 0.5.0 in brief: from here on."), None);
+        // A summary or change that names a commit is not a release record.
+        assert_eq!(
+            commit_named(
+                "pubsign 0.1.1 in brief: 0.1.0 was published from commit aeb2f05, by mistake."
+            ),
+            None
+        );
+        assert_eq!(
+            commit_named("pubrel 0.5.0 was released on 2026-10-09 from commit abc123, it says."),
+            None
+        );
         let contents = [
             identity.to_owned(),
             "pubrel 0.5.0 was released on 2026-10-09 from commit def456 with these changes."
