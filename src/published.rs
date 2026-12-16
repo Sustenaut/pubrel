@@ -264,8 +264,8 @@ fn key_chain(cfg: &Config, key_cid: &str) -> Result<Vec<(String, PublicKey)>, St
 }
 
 /// Check `cid` carries a valid signature by a key `release.json` trusts --
-/// one it enrols under `keys`, or the `key` it names -- or by a key one of
-/// them rotates from.
+/// one it enrols under `keys`, or, when it enrols none, the `key` it names --
+/// or by a key one of them rotates from.
 ///
 /// A key is trusted because the repository names it: a change to it is a
 /// change to `release.json`, reviewed like any other. Its public key is

@@ -221,7 +221,7 @@ impl Config {
             command,
             install: text("install"),
             key: shared("key"),
-            keys: enrolled(json.get("keys").or_else(|| top.get("keys")))?,
+            keys: enrolled(json.get("keys").or_else(|| top.get("keys")), shared("key"))?,
             changelog,
             security: crate::security::Declared::from_json(
                 json.get("security").or_else(|| top.get("security")),
@@ -253,11 +253,15 @@ impl Config {
     }
 
     /// Every key a release may be signed by, each once: the keys enrolled
-    /// by login, then `key` if it is not one of them.
+    /// by login, or, when none are, `key`. Once `keys` exists, a key with no
+    /// login behind it is not trusted; parsing refuses a `key` none enrols.
     #[must_use]
     pub fn trusted_keys(&self) -> Vec<String> {
+        if self.keys.is_empty() {
+            return self.key.iter().cloned().collect();
+        }
         let mut all: Vec<String> = Vec::new();
-        for key in self.keys.values().flatten().chain(&self.key) {
+        for key in self.keys.values().flatten() {
             if !all.contains(key) {
                 all.push(key.clone());
             }
@@ -923,8 +927,12 @@ fn section_tag(tag: &str) -> Result<String, String> {
 }
 
 /// `release.json`'s `keys`: an object from GitHub login to a non-empty
-/// list of key identifiers. Absent is empty.
-fn enrolled(json: Option<&Value>) -> Result<BTreeMap<String, Vec<String>>, String> {
+/// list of key identifiers. Absent is empty. A `key` beside it must be one
+/// a login enrols: every key that signs releases has a person behind it.
+fn enrolled(
+    json: Option<&Value>,
+    key: Option<String>,
+) -> Result<BTreeMap<String, Vec<String>>, String> {
     const SHAPE: &str = "release.json's `keys` maps a GitHub login, in lowercase, to the \
                          list of its key identifiers: {\"octo-cat\": [\"pub:sha2-384:...\"]}";
     let Some(json) = json else {
@@ -954,6 +962,12 @@ fn enrolled(json: Option<&Value>) -> Result<BTreeMap<String, Vec<String>>, Strin
             })
             .ok_or_else(|| format!("{SHAPE}; {login}'s entry is not a list of key identifiers"))?;
         keys.insert(login.clone(), list);
+    }
+    if let Some(key) = key.filter(|k| !keys.values().flatten().any(|e| e == k)) {
+        return Err(format!(
+            "release.json names `key` {key}, but no login's `keys` enrols it; list it under \
+             the login of the person it belongs to"
+        ));
     }
     Ok(keys)
 }
@@ -1146,7 +1160,8 @@ mod tests {
     #[test]
     fn keys_map_lowercase_logins_to_lists_of_key_identifiers() {
         let cfg = with_keys(
-            r#", "key": "pub:sha2-256:b", "keys": {"octo-cat": ["pub:sha2-256:a", "pub:sha2-256:b"]}"#,
+            r#", "key": "pub:sha2-256:b", "keys": {"octo-cat": ["pub:sha2-256:a", "pub:sha2-256:b"],
+                "mona": ["pub:sha2-256:b"]}"#,
         )
         .unwrap()
         .remove(0);
@@ -1154,9 +1169,15 @@ mod tests {
             cfg.keys_of("Octo-Cat"),
             ["pub:sha2-256:a", "pub:sha2-256:b"]
         );
-        assert!(cfg.keys_of("mona").is_empty());
-        // `key` beside `keys` is trusted once.
-        assert_eq!(cfg.trusted_keys(), ["pub:sha2-256:a", "pub:sha2-256:b"]);
+        assert!(cfg.keys_of("stranger").is_empty());
+        // `key` beside `keys` is one they enrol, and each key is trusted
+        // once, in the order of the logins.
+        assert_eq!(cfg.trusted_keys(), ["pub:sha2-256:b", "pub:sha2-256:a"]);
+        let stray =
+            with_keys(r#", "key": "pub:sha2-256:c", "keys": {"octo-cat": ["pub:sha2-256:a"]}"#)
+                .err()
+                .unwrap();
+        assert!(stray.contains("no login's `keys` enrols it"), "{stray}");
         for bad in [
             r#", "keys": ["pub:sha2-256:a"]"#,
             r#", "keys": {"Octo-Cat": ["pub:sha2-256:a"]}"#,

@@ -261,8 +261,10 @@ succession.
 { "keys": { "octo-cat": ["pub:sha2-256:…laptop", "pub:sha2-384:…kms"] } }
 ```
 
-`check` and `tag` accept a release signed by any enrolled key, or by `key`
-beside them, or by a key one of them rotates from. `prepare --approved-by
+`check` and `tag` accept a release signed by any enrolled key, or by a key
+one of them rotates from. Once `keys` exists it is the whole trust set: a
+`key` beside it must be one a login enrols, or `release.json` is refused,
+and it keeps only its other jobs (the corpus's author on a laptop). `prepare --approved-by
 LOGIN` refuses, before anything changes, when `release.json` enrols keys
 and the corpus's author (`author=` in its `.publet/config`) is not one
 enrolled for that login. `pubrel signer LOGIN` prints the login's one
