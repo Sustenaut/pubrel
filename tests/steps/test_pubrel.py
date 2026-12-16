@@ -158,6 +158,24 @@ def no_key(pkg):
     pkg.commit("name no key")
 
 
+@given(parsers.parse('release.json enrols its key for "{login}"'))
+@when(parsers.parse('release.json enrols its key for "{login}"'))
+def enrol_key(pkg, login: str):
+    """Move release.json's one `key` under `keys`, for `login`, on main."""
+    path = pkg.root / "release.json"
+    config = json.loads(path.read_text())
+    pkg.enrolled = config.pop("key")
+    config["keys"] = {login: [pkg.enrolled]}
+    path.write_text(json.dumps(config, indent=2))
+    pkg.commit(f"enrol the key for {login}")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@then("it prints the key release.json enrolled")
+def prints_enrolled(pkg, pubtest_ctx):
+    assert pubtest_ctx.outcome.stdout.strip() == pkg.enrolled, pubtest_ctx.outcome.stdout
+
+
 @when("the published identity claim is altered")
 def alter(pkg):
     # Same length, so the bytes stay canonical CBOR and only the identifier

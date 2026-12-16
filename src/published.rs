@@ -264,10 +264,11 @@ fn key_chain(cfg: &Config, key_cid: &str) -> Result<Vec<(String, PublicKey)>, St
     Ok(chain)
 }
 
-/// Check `cid` carries a valid signature by the key `release.json` names,
-/// or by a key it rotates from.
+/// Check `cid` carries a valid signature by a key `release.json` trusts --
+/// one it enrols under `keys`, or, when it enrols none, the `key` it names --
+/// or by a key one of them rotates from.
 ///
-/// The key is trusted because the repository names it: a change to it is a
+/// A key is trusted because the repository names it: a change to it is a
 /// change to `release.json`, reviewed like any other. Its public key is
 /// read from its own `key` object, whose identifier is checked like every
 /// other object's. A rotated key carries the trust back along its chain
@@ -279,36 +280,81 @@ fn key_chain(cfg: &Config, key_cid: &str) -> Result<Vec<(String, PublicKey)>, St
 ///
 /// # Errors
 ///
-/// Returns a message if the key object cannot be loaded, is not an
-/// `mldsa87` or `ed25519` key, or states no public key; if `cid` cannot be loaded; if
-/// the corpus's `objects/` cannot be listed; or if no `sig` object there,
-/// by that key, targets `cid` with a signature that verifies.
+/// Returns a message if a trusted key's object cannot be loaded, is not an
+/// `mldsa87` or `ed25519` key, or states no public key; if `cid` cannot be
+/// loaded; if the corpus's `objects/` cannot be listed; or if no `sig`
+/// object there, by a trusted key, targets `cid` with a signature that
+/// verifies.
 pub fn require_signed(cfg: &Config, cid: &str) -> Result<(), String> {
-    let Some(key_cid) = cfg.key.as_deref() else {
+    let trusted = cfg.trusted_keys();
+    if trusted.is_empty() {
         eprintln!(
-            "warning: release.json names no `key`, so {cid}'s signature is not checked; \
-             add \"key\": the corpus's author (`author=` in {}/.publet/config)",
+            "warning: release.json names no `key` and enrols no `keys`, so {cid}'s signature \
+             is not checked; add \"key\": the corpus's author (`author=` in {}/.publet/config)",
             cfg.corpus.display()
         );
         return Ok(());
-    };
-    let chain = key_chain(cfg, key_cid).map_err(|e| format!("the release key: {e}"))?;
-    for (key, public) in &chain {
-        if signed_by(cfg, key, public, cid, PURPOSE)? {
-            return Ok(());
-        }
     }
-    let rotated = if chain.len() > 1 {
-        format!(
-            ", or by a key it rotates from ({} checked)",
-            chain.len() - 1
-        )
+    let mut rotations = 0;
+    for key_cid in &trusted {
+        let chain = key_chain(cfg, key_cid).map_err(|e| format!("the release key: {e}"))?;
+        for (key, public) in &chain {
+            if signed_by(cfg, key, public, cid, PURPOSE)? {
+                return Ok(());
+            }
+        }
+        rotations += chain.len() - 1;
+    }
+    let rotated = if rotations > 0 {
+        format!(", or by a key it rotates from ({rotations} checked)")
     } else {
         String::new()
     };
-    Err(format!(
-        "{cid} has no valid signature by {key_cid}, the key release.json names{rotated}"
-    ))
+    let named = match trusted.as_slice() {
+        [only] => format!("{only}, the key release.json names"),
+        all => format!(
+            "any of the {} keys release.json trusts ({})",
+            all.len(),
+            all.join(", ")
+        ),
+    };
+    Err(format!("{cid} has no valid signature by {named}{rotated}"))
+}
+
+/// The one ML-DSA-87 key `release.json` enrols for `login`: the key a
+/// release that person approved is signed with, through the engine.
+///
+/// # Errors
+///
+/// Returns a message if `release.json` enrols no key for `login`, if one
+/// of its keys cannot be read as a key, or if it enrols no ML-DSA-87 key
+/// for them, or more than one.
+pub fn signer(cfg: &Config, login: &str) -> Result<String, String> {
+    let enrolled = cfg.keys_of(login);
+    if enrolled.is_empty() {
+        return Err(format!(
+            "release.json enrols no key for {login}; a reviewed pull request adds theirs \
+             under `keys`"
+        ));
+    }
+    let mut mldsa = Vec::new();
+    for key in enrolled {
+        if public_key(cfg, key)?.0 == SigAlg::MlDsa87 {
+            mldsa.push(key.as_str());
+        }
+    }
+    match mldsa.as_slice() {
+        [one] => Ok((*one).to_owned()),
+        [] => Err(format!(
+            "release.json enrols no ML-DSA-87 key for {login}, only {}",
+            enrolled.join(", ")
+        )),
+        several => Err(format!(
+            "release.json enrols {} ML-DSA-87 keys for {login} ({}); keep one",
+            several.len(),
+            several.join(", ")
+        )),
+    }
 }
 
 #[cfg(test)]
@@ -325,6 +371,22 @@ mod tests {
             r#"{{"name": "demo", "package": "pkg.demo", "tag": "PKG-DEMODE-10-2026",
                 "corpus": "corpus", "manifest": {{"kind": "cargo-package", "path": "Cargo.toml"}},
                 "code": ["src/"], "key": "{key}"}}"#
+        );
+        let cfg = Config::parse_all(&dir.0, &json, "release.json")
+            .unwrap()
+            .remove(0);
+        (dir, cfg)
+    }
+
+    /// A corpus in a fresh directory, with `release.json` enrolling `keys`
+    /// (a JSON object) and naming no single `key`.
+    fn enrolling(keys: &str) -> (tempdir::Dir, Config) {
+        let dir = tempdir::Dir::new();
+        std::fs::create_dir_all(dir.0.join("corpus/objects")).unwrap();
+        let json = format!(
+            r#"{{"name": "demo", "package": "pkg.demo", "tag": "PKG-DEMODE-10-2026",
+                "corpus": "corpus", "manifest": {{"kind": "cargo-package", "path": "Cargo.toml"}},
+                "code": ["src/"], "keys": {keys}}}"#
         );
         let cfg = Config::parse_all(&dir.0, &json, "release.json")
             .unwrap()
@@ -588,5 +650,98 @@ mod tests {
             Some(("sig".to_owned(), Some("rotation".to_owned())))
         );
         assert_eq!(kind_and_purpose(b"not an object"), None);
+    }
+
+    /// A claim authored by `author`, put in the corpus: its identifier and bytes.
+    fn claim(cfg: &Config, author: &Cid) -> (Cid, Vec<u8>) {
+        let record = Object::builder("claim.prose", &author.to_string())
+            .created("2026-12-16T00:00:00Z")
+            .field("content", V::Text("a release".into()))
+            .build()
+            .unwrap();
+        (put(cfg, &record), record)
+    }
+
+    // covers: published::require_signed
+    // Keys enrolled by login: a release signed by any of them counts, and
+    // one signed by none names every key it was checked against.
+    #[test]
+    fn a_release_signed_by_any_enrolled_key_verifies() {
+        let (laptop_bytes, _) = key_bytes(11, None);
+        let laptop = Cid::of(&laptop_bytes, HashAlg::Sha2_256);
+        let (kms_bytes, kms_secret) = key_bytes_with(SigAlg::MlDsa87, 12, None);
+        let kms = Cid::of(&kms_bytes, HashAlg::Sha2_256);
+        let (other_bytes, _) = key_bytes_with(SigAlg::MlDsa87, 13, None);
+        let other = Cid::of(&other_bytes, HashAlg::Sha2_256);
+        let (_dir, cfg) = enrolling(&format!(
+            r#"{{"octo-cat": ["{laptop}", "{kms}"], "mona": ["{other}"]}}"#
+        ));
+        for bytes in [&laptop_bytes, &kms_bytes, &other_bytes] {
+            put(&cfg, bytes);
+        }
+        let (cid, record) = claim(&cfg, &kms);
+        let refused = require_signed(&cfg, &cid.to_string()).unwrap_err();
+        assert!(
+            refused.contains("any of the 3 keys release.json trusts"),
+            "{refused}"
+        );
+        put(
+            &cfg,
+            &sig_bytes_with(
+                SigAlg::MlDsa87,
+                &kms,
+                &kms_secret,
+                "authored",
+                &cid,
+                &record,
+            ),
+        );
+        assert_eq!(require_signed(&cfg, &cid.to_string()), Ok(()));
+    }
+
+    // covers: published::require_signed
+    // An enrolled key that is not a key stops the check, as `key` does.
+    #[test]
+    fn an_enrolled_key_that_is_not_a_key_fails() {
+        let (key_bytes_, _) = key_bytes(14, None);
+        let key = Cid::of(&key_bytes_, HashAlg::Sha2_256);
+        let (_dir, cfg) = enrolling(r#"{"octo-cat": ["pub:sha2-256:aaaa"]}"#);
+        put(&cfg, &key_bytes_);
+        let (cid, _) = claim(&cfg, &key);
+        let refused = require_signed(&cfg, &cid.to_string()).unwrap_err();
+        assert!(refused.starts_with("the release key:"), "{refused}");
+    }
+
+    // covers: published::signer
+    #[test]
+    fn the_signer_is_the_one_mldsa87_key_enrolled_for_a_login() {
+        let (laptop_bytes, _) = key_bytes(21, None);
+        let laptop = Cid::of(&laptop_bytes, HashAlg::Sha2_256);
+        let (kms_bytes, _) = key_bytes_with(SigAlg::MlDsa87, 22, None);
+        let kms = Cid::of(&kms_bytes, HashAlg::Sha2_256);
+        let (second_bytes, _) = key_bytes_with(SigAlg::MlDsa87, 23, None);
+        let second = Cid::of(&second_bytes, HashAlg::Sha2_256);
+        let (_dir, cfg) = enrolling(&format!(
+            r#"{{"octo-cat": ["{laptop}", "{kms}"], "mona": ["{laptop}"],
+                 "hubot": ["{kms}", "{second}"]}}"#
+        ));
+        for bytes in [&laptop_bytes, &kms_bytes, &second_bytes] {
+            put(&cfg, bytes);
+        }
+        assert_eq!(signer(&cfg, "octo-cat"), Ok(kms.to_string()));
+        // GitHub logins are compared without case.
+        assert_eq!(signer(&cfg, "Octo-Cat"), Ok(kms.to_string()));
+        let none = signer(&cfg, "mona").unwrap_err();
+        assert!(none.contains("enrols no ML-DSA-87 key for mona"), "{none}");
+        let several = signer(&cfg, "hubot").unwrap_err();
+        assert!(
+            several.contains("enrols 2 ML-DSA-87 keys for hubot"),
+            "{several}"
+        );
+        let stranger = signer(&cfg, "stranger").unwrap_err();
+        assert!(
+            stranger.contains("enrols no key for stranger"),
+            "{stranger}"
+        );
     }
 }

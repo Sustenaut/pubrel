@@ -67,11 +67,12 @@ deletes it. Reading it will be dropped in a later release.
 | `add CATEGORY CHANGE...` | Records a change under one of `changed`, `removed`, `added`, `fixed`, `security`, `internal`, in a new file in `unreleased/`. |
 | `summary [TEXT...]` | Sets the next release's summary, in `unreleased/summary.md`. With no text, prints it. |
 | `next` | Prints the version the unreleased changes imply. |
-| `check BASE` | For CI on a pull request: a change to a `code` path must add a file to `unreleased/`. A release must be exactly the bump its changes require, published, and signed by `key` when `release.json` names one. |
+| `check BASE` | For CI on a pull request: a change to a `code` path must add a file to `unreleased/`. A release must be exactly the bump its changes require, published, and signed by a key `release.json` trusts (`key`, or one of `keys`) when it names any. |
 | `prepare [--no-pr]` | Cuts a release from `origin/main` in a worktree of its own, never editing this checkout: claims its `release/` branch on `origin` (a claim commit naming a random token, pid and time), works in `.git/pubrel/`, publishes the package publet, commits there, and opens a pull request. `--no-pr` stops after the commit and claims nothing. See [Where a prepare works](#where-a-prepare-works-and-one-that-does-not-finish). |
 | `prepare --all [--no-pr]` | Cuts one release of every package with unreleased changes, in one pull request, in dependency order. See [Releasing several packages at once](#releasing-several-packages-at-once). |
 | `prepare ... --approved-by LOGIN --approval URL --approved-plan SHA256 --approved-sha COMMIT` | Cuts a release in CI only if `origin/main` plans what was approved, and records who approved it, where, which plan and from which commit in its signed `security` claim. `PUBREL_APPROVED_BY`, `PUBREL_APPROVAL`, `PUBREL_APPROVED_PLAN` and `PUBREL_APPROVED_SHA` stand in for the flags. A release cut without them records no approval. See [Approval](#approval). |
 | `ready [--all] [--json]` | Says what `prepare` would release from the commit checked out, and runs every check `prepare` runs before it signs, with no key, branch, push or publish. See [Ready to release](#ready-to-release). |
+| `signer LOGIN` | Prints the one ML-DSA-87 key `release.json` enrols for a GitHub login under `keys`: the key a release that person approved is signed with. Fails if it enrols none, or several. See [Keys enrolled by login](#keys-enrolled-by-login). |
 | `publish [--dry-run]` | `cargo publish --locked` of a `cargo-package` release, only from its tag. See [Publishing a crate](#publishing-a-crate). |
 | `withdraw PR\|BRANCH` | After a release's pull request is closed unmerged: keeps `pub` from publishing its objects again. See [Withdrawing a release](#withdrawing-a-release). |
 | `withdraw --unfinished [BRANCH]` | Clears what a `prepare` that was killed left: its worktree, its branch and its claim on `origin`. See [Where a prepare works](#where-a-prepare-works-and-one-that-does-not-finish). |
@@ -245,6 +246,31 @@ it for the purpose `rotation`. `release.json` then names the new key, and
 `check` and `tag` also accept a signature by any key it rotates from, through
 a chain of such rotations, so earlier releases still verify. A rotation that
 only one key signed is not followed.
+
+### Keys enrolled by login
+
+A release approved in CI is signed with the approver's own key, which the
+engine holds in Cloud KMS (`release-<package>-<login>`). Those keys are
+enrolled under `keys`, by the GitHub login, in lowercase, of the person each
+belongs to. A login lists one key per algorithm it signs with while the
+package moves between them: the laptop's Ed25519 key and the ML-DSA-87 KMS
+key, until a reviewed pull request drops the Ed25519 one after its
+succession.
+
+```json
+{ "keys": { "octo-cat": ["pub:sha2-256:…laptop", "pub:sha2-384:…kms"] } }
+```
+
+`check` and `tag` accept a release signed by any enrolled key, or by a key
+one of them rotates from. Once `keys` exists it is the whole trust set: a
+`key` beside it must be one a login enrols, or `release.json` is refused,
+and it keeps only its other jobs (the corpus's author on a laptop). `prepare --approved-by
+LOGIN` refuses, before anything changes, when `release.json` enrols keys
+and the corpus's author (`author=` in its `.publet/config`) is not one
+enrolled for that login. `pubrel signer LOGIN` prints the login's one
+ML-DSA-87 key, which the cut Job signs as. A key joins `keys` only through
+a reviewed pull request: that change is the record of who may sign the
+package's releases. `keys` is shared at the top like `key`, or set per package.
 
 A repository that releases more than one package lists them under
 `packages`. `corpus` and `key` at the top are shared:

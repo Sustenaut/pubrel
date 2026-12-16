@@ -5,6 +5,7 @@
 //! through the installed `pub`, a release from 0.1 to 0.6 (`>=0.1.0, <0.7.0`). Reading it back is
 //! done here, with `publet-core` (see `published`).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -45,7 +46,15 @@ pub struct Config {
     /// How to install a release; `{tag}` is substituted.
     pub install: Option<String>,
     /// The key object a release must be signed by: the corpus's author.
+    /// Read only while `keys` is empty, or beside it: a repository that
+    /// enrols keys by login lists its laptop key there too.
     pub key: Option<String>,
+    /// The keys enrolled to sign releases, by the GitHub login of the
+    /// person each belongs to: `{"schryer": ["pub:...", "pub:..."]}`. A
+    /// release counts if any of them, or a key one rotates from, signed it.
+    /// A login is lowercase; its list names one key per algorithm it signs
+    /// with while a package moves between them.
+    pub keys: BTreeMap<String, Vec<String>>,
     /// The generated changelog, relative to the root.
     pub changelog: PathBuf,
     /// The security checks a release must pass, recorded in it.
@@ -164,10 +173,7 @@ impl Config {
             },
             PathBuf::from,
         );
-        let semver_checks = json
-            .get("semver-checks")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
+        let semver_checks = json.get("semver-checks").and_then(Value::as_bool) == Some(true);
         if semver_checks && kind != Kind::CargoPackage {
             return Err(format!(
                 "{name}: `semver-checks` checks a crate's public API, so it needs a \
@@ -215,6 +221,7 @@ impl Config {
             command,
             install: text("install"),
             key: shared("key"),
+            keys: enrolled(json.get("keys").or_else(|| top.get("keys")), shared("key"))?,
             changelog,
             security: crate::security::Declared::from_json(
                 json.get("security").or_else(|| top.get("security")),
@@ -243,6 +250,32 @@ impl Config {
     #[must_use]
     pub fn owns(&self, path: &str) -> bool {
         self.code.iter().any(|c| path.starts_with(c.as_str()))
+    }
+
+    /// Every key a release may be signed by, each once: the keys enrolled
+    /// by login, or, when none are, `key`. Once `keys` exists, a key with no
+    /// login behind it is not trusted; parsing refuses a `key` none enrols.
+    #[must_use]
+    pub fn trusted_keys(&self) -> Vec<String> {
+        if self.keys.is_empty() {
+            return self.key.iter().cloned().collect();
+        }
+        let mut all: Vec<String> = Vec::new();
+        for key in self.keys.values().flatten() {
+            if !all.contains(key) {
+                all.push(key.clone());
+            }
+        }
+        all
+    }
+
+    /// The keys enrolled for a GitHub login, which is compared lowercase,
+    /// as GitHub compares logins.
+    #[must_use]
+    pub fn keys_of(&self, login: &str) -> &[String] {
+        self.keys
+            .get(&login.to_lowercase())
+            .map_or(&[], Vec::as_slice)
     }
 
     /// The corpus directory, as an absolute path under the root.
@@ -893,6 +926,52 @@ fn section_tag(tag: &str) -> Result<String, String> {
     }
 }
 
+/// `release.json`'s `keys`: an object from GitHub login to a non-empty
+/// list of key identifiers. Absent is empty. A `key` beside it must be one
+/// a login enrols: every key that signs releases has a person behind it.
+fn enrolled(
+    json: Option<&Value>,
+    key: Option<String>,
+) -> Result<BTreeMap<String, Vec<String>>, String> {
+    const SHAPE: &str = "release.json's `keys` maps a GitHub login, in lowercase, to the \
+                         list of its key identifiers: {\"octo-cat\": [\"pub:sha2-384:...\"]}";
+    let Some(json) = json else {
+        return Ok(BTreeMap::new());
+    };
+    let map = json.as_object().ok_or(SHAPE)?;
+    let mut keys = BTreeMap::new();
+    for (login, list) in map {
+        let login_ok = !login.is_empty()
+            && login
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        if !login_ok {
+            return Err(format!("{SHAPE}; {login:?} is not a lowercase login"));
+        }
+        let list = list
+            .as_array()
+            .filter(|l| !l.is_empty())
+            .and_then(|l| {
+                l.iter()
+                    .map(|k| {
+                        k.as_str()
+                            .filter(|k| k.starts_with("pub:"))
+                            .map(str::to_owned)
+                    })
+                    .collect::<Option<Vec<_>>>()
+            })
+            .ok_or_else(|| format!("{SHAPE}; {login}'s entry is not a list of key identifiers"))?;
+        keys.insert(login.clone(), list);
+    }
+    if let Some(key) = key.filter(|k| !keys.values().flatten().any(|e| e == k)) {
+        return Err(format!(
+            "release.json names `key` {key}, but no login's `keys` enrols it; list it under \
+             the login of the person it belongs to"
+        ));
+    }
+    Ok(keys)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -1064,5 +1143,62 @@ mod tests {
         );
         assert_eq!(locked(Some(lock), "pkg.y#identity"), None);
         assert_eq!(locked(None, "pkg.x#identity"), None);
+    }
+
+    fn with_keys(extra: &str) -> Result<Vec<Config>, String> {
+        Config::parse_all(
+            Path::new("/r"),
+            &format!(
+                r#"{{"name": "demo", "package": "pkg.demo", "tag": "PKG-DEMODE-10-2026",
+                    "manifest": {{"kind": "cargo-package", "path": "Cargo.toml"}}{extra}}}"#
+            ),
+            "release.json",
+        )
+    }
+
+    // covers: record::enrolled
+    #[test]
+    fn keys_map_lowercase_logins_to_lists_of_key_identifiers() {
+        let cfg = with_keys(
+            r#", "key": "pub:sha2-256:b", "keys": {"octo-cat": ["pub:sha2-256:a", "pub:sha2-256:b"],
+                "mona": ["pub:sha2-256:b"]}"#,
+        )
+        .unwrap()
+        .remove(0);
+        assert_eq!(
+            cfg.keys_of("Octo-Cat"),
+            ["pub:sha2-256:a", "pub:sha2-256:b"]
+        );
+        assert!(cfg.keys_of("stranger").is_empty());
+        // `key` beside `keys` is one they enrol, and each key is trusted
+        // once, in the order of the logins.
+        assert_eq!(cfg.trusted_keys(), ["pub:sha2-256:b", "pub:sha2-256:a"]);
+        let stray =
+            with_keys(r#", "key": "pub:sha2-256:c", "keys": {"octo-cat": ["pub:sha2-256:a"]}"#)
+                .err()
+                .unwrap();
+        assert!(stray.contains("no login's `keys` enrols it"), "{stray}");
+        for bad in [
+            r#", "keys": ["pub:sha2-256:a"]"#,
+            r#", "keys": {"Octo-Cat": ["pub:sha2-256:a"]}"#,
+            r#", "keys": {"": ["pub:sha2-256:a"]}"#,
+            r#", "keys": {"octo-cat": []}"#,
+            r#", "keys": {"octo-cat": "pub:sha2-256:a"}"#,
+            r#", "keys": {"octo-cat": ["sha2-256:a"]}"#,
+        ] {
+            let refused = with_keys(bad).err().unwrap();
+            assert!(
+                refused.starts_with("release.json's `keys` maps"),
+                "{bad}: {refused}"
+            );
+        }
+    }
+
+    // covers: record::Config::trusted_keys
+    #[test]
+    fn without_keys_the_one_key_is_trusted() {
+        let cfg = with_keys(r#", "key": "pub:sha2-256:b""#).unwrap().remove(0);
+        assert_eq!(cfg.trusted_keys(), ["pub:sha2-256:b"]);
+        assert!(with_keys("").unwrap()[0].trusted_keys().is_empty());
     }
 }
