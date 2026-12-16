@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.9.3 is released as v0.9.3 from commit 47bb794a78e168c6814c840cd1be8b819186a78b.",
+      "content": "pubrel 0.9.4 is released as v0.9.4 from commit 485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.9.3",
+            "0.9.4",
             "pubrel --version",
-            "pubrel 0.9.3",
-            "v0.9.3",
-            "47bb794a78e168c6814c840cd1be8b819186a78b"
+            "pubrel 0.9.4",
+            "v0.9.4",
+            "485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc"
           ]
         ]
       },
-      "scope": "the published release v0.9.3 of pubrel",
+      "scope": "the published release v0.9.4 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "47bb794a78e168c6814c840cd1be8b819186a78b"
+          "revision": "485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.9.3 was released on 2026-12-15 from commit 47bb794a78e168c6814c840cd1be8b819186a78b with these changes.",
+      "content": "pubrel 0.9.4 was released on 2026-12-16 from commit 485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc with these changes.",
       "data": {
         "columns": [
           {
@@ -57,37 +57,33 @@
         ],
         "rows": [
           [
-            "security",
-            "serde_json 1.0.157 (RUSTSEC-2026-0649, -0650 and -0659), with serde 1.0.230 for the yanked 1.0.229, in Cargo.lock and fuzz/Cargo.lock"
+            "fixed",
+            "prepare refreshes fuzz/Cargo.lock, where cargo-fuzz's workspace records the crate, with the other locks, so a release no longer leaves it naming the version before."
           ],
           [
             "added",
-            "`prepare --approved-by LOGIN --approval URL --approved-plan SHA256 --approved-sha COMMIT` (or the `PUBREL_APPROVED_BY`, `PUBREL_APPROVAL`, `PUBREL_APPROVED_PLAN` and `PUBREL_APPROVED_SHA` variables), all four or none: cuts a release only if origin/main plans what was approved, refusing with \"new changes landed after approval\" otherwise, and records the four and `cut_sha` as `approval` rows in its signed security claim. A release cut without them is unchanged."
+            "pubrel publish runs cargo publish --locked for a cargo-package release only from a clean checkout whose HEAD is the commit the manifest version's tag names, of a version the package publet records as released; --dry-run passes through."
           ],
           [
             "fixed",
-            "`prepare` runs every security check before it reports a failure, and names each that failed, rather than stopping at the first."
-          ],
-          [
-            "added",
-            "`pubrel ready [--all] [--json]`: what `prepare` would release from the commit checked out -- package, version from and to, changes -- and every check it runs before signing (API, security checks, quality audit), through prepare's own code, with no key, branch, push or publish. Prints the plan, the SHA-256 of its canonical JSON (the commit stands beside it, outside the hash), and fails with a `not ready:` line per reason, a release branch already open on origin among them."
+            "prepare and check take only the release records pubrel writes (\"… is released as … from commit SHA.\" and \"… was released on … from commit SHA with these changes.\") for another attempt's records, so a summary or change that names a commit no longer stops a release."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.3 of pubrel",
+      "scope": "the published release v0.9.4 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "47bb794a78e168c6814c840cd1be8b819186a78b"
+          "revision": "485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.9.3 passed these security checks before release on 2026-12-15.",
+      "content": "pubrel 0.9.4 passed these security checks before release on 2026-12-16.",
       "data": {
         "columns": [
           {
@@ -125,22 +121,22 @@
             "check",
             "supply-chain report current",
             ".venv/bin/pubrules supply-chain --check pubrel",
-            "pubrules 0.59.0",
+            "pubrules 0.61.0",
             "SUPPLY-CHAIN.md current for pubrel"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.59.0",
-            "audit/pubrel-0.9.3.md: pubrel 0.9.3 audited on 2026-12-15 by pubrules audit prepare (pubrules 0.59.0), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
+            "pubrules 0.61.0",
+            "audit/pubrel-0.9.4.md: pubrel 0.9.4 audited on 2026-12-16 by pubrules audit prepare (pubrules 0.61.0), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "e38d1f9528843c0beafa140dfd9f646e74728dec (2026-12-14)"
+            "e6a4960f44887d97ef7978baf51dbfcb12c89ef2 (2026-12-15)"
           ],
           [
             "fact",
@@ -154,16 +150,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.3 of pubrel",
+      "scope": "the published release v0.9.4 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "47bb794a78e168c6814c840cd1be8b819186a78b"
+          "revision": "485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc"
         }
       ]
     }
   },
-  "created": "2026-12-15T00:00:00Z",
+  "created": "2026-12-16T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
