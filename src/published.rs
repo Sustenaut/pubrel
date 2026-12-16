@@ -2,7 +2,8 @@
 //!
 //! Reading the package publet back -- its version, its release history --
 //! and checking a release is signed need only canonical CBOR, content
-//! identifiers, and Ed25519, which is what `publet-core` is. So `check`,
+//! identifiers, and signature checks (ML-DSA-87, and legacy Ed25519), which
+//! is what `publet-core` is. So `check`,
 //! `tag`, `next` and `changelog` run without `pub`; only `prepare`, which
 //! signs, needs it.
 

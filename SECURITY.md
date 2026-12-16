@@ -22,8 +22,9 @@ Earlier versions get no separate fixes.
 `publet-core`, without `pub`:
 
 - every object they read must hash to the identifier that names it;
-- a release's `identity` and `release` claims must carry a valid Ed25519
-  signature by the key `release.json` names, or by a key it rotates from.
+- a release's `identity` and `release` claims must carry a valid signature
+  (ML-DSA-87, or legacy Ed25519) by the key `release.json` names, or by a
+  key it rotates from.
   So must its `security` claim when `release.json` declares security
   checks, and its `summary` claim when it has one.
 
