@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "SECURITY.md says pubsign is trusted as the project's own crate, and aws-lc-rs and aws-lc-sys through their publisher on the project's decision"
+}

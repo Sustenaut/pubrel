@@ -177,8 +177,8 @@ fn bytes<'a>(object: &'a Object, field: &str) -> Option<&'a [u8]> {
 type PublicKey = (SigAlg, Vec<u8>);
 
 /// A key's algorithm and public key, from its `key` object: `mldsa87`
-/// (ML-DSA-87, what publet signs new work with) or `ed25519` (the legacy
-/// algorithm every release before publet-core 0.3 was signed with).
+/// (ML-DSA-87, what `pub` 0.6 makes new keys with) or `ed25519` (the
+/// legacy algorithm, of every key made by an earlier `pub`).
 fn public_key(cfg: &Config, key_cid: &str) -> Result<PublicKey, String> {
     let key = load(cfg, key_cid)?;
     let alg = (key.kind() == "key")

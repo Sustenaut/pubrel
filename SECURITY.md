@@ -64,8 +64,11 @@ runs:**
 - `cargo vet`: every dependency is covered by an audit imported from
   Mozilla, Google, the Bytecode Alliance, Zcash, ISRG or Embark Studios, by
   a publisher those organisations trust, or by an exemption that records
-  the evidence that does exist (`supply-chain/`). publet-core is trusted as
-  this project's own crate. curve25519-dalek 5.1.0 is covered by an
+  the evidence that does exist (`supply-chain/`). publet-core and pubsign
+  are trusted as this project's own crates. aws-lc-rs and aws-lc-sys, the
+  AWS-LC code that verifies ML-DSA-87 signatures, are trusted through their
+  publisher (justsmth) on this project's own decision of 2026-12-14, not on
+  an imported audit. curve25519-dalek 5.1.0 is covered by an
   exemption for 5.0.0 and this project's own audit of what changed since;
 - OSV-Scanner, against the dependencies in `Cargo.lock`;
 - on a pull request, GitHub's dependency review of what it adds.
