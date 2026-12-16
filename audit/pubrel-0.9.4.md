@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-16
 auditor: pubrules audit prepare (pubrules 0.61.0), judged rules reviewed by Claude Code following rust-crate-quality
-commit: 1d1eafc7df63bbe5f0cea1ed31a874dbbe27f020
+commit: 253289f944e081098905d116e2fef17820eb25f4
 last-release: v0.9.3
 ---
 
@@ -239,7 +239,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "1d1eafc7df63bbe5f0cea1ed31a874dbbe27f020",
+ "commit": "253289f944e081098905d116e2fef17820eb25f4",
  "files": {
   "each:docs": {
    "README.md": "e4b8bfe32a6ff508d18b528239c64c030d8edcc1961fc8f35d17090c6afda757",
@@ -296,7 +296,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "de602b621975225ce108f16075ceaba8cefc28f08125acdc115e36aa3479ebbb",
-    "tests": "7868c91b3e7d3bc854713dce11da88a95c359e8d77ce55549eddd710e39eae34"
+    "tests": "0b033f7218336344f77ab2b7c0280edc10c04fb70fb3c0d7c14e5957bb446ad9"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
