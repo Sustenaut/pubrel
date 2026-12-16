@@ -56,6 +56,9 @@ usage: pubrel <command> [--package NAME]
                           what in its signed security claim (or the
                           PUBREL_APPROVED_BY, _APPROVAL, _APPROVED_PLAN and
                           _APPROVED_SHA variables)
+  signer LOGIN            the one ML-DSA-87 key release.json enrols for a
+                          GitHub login under `keys`: what an approved
+                          release is signed with
   ready [--all] [--json]  what prepare would release from this commit, and
                           every check it runs before signing; no key, no
                           branch, no push. Fails with a line per reason
@@ -132,6 +135,13 @@ fn main() -> ExitCode {
                     .next()
                     .ok_or("release.json lists no package")?;
                 withdraw::withdraw(&cfg, which).map(|line| println!("{line}"))
+            },
+        ),
+        Some("signer") => args.get(1).map_or_else(
+            || Err("usage: pubrel signer LOGIN".to_owned()),
+            |login| {
+                let cfg = config(package)?;
+                published::signer(&cfg, login).map(|key| println!("{key}"))
             },
         ),
         Some("changelog") => changelog(),
@@ -1032,6 +1042,37 @@ fn prepare(
     }
 }
 
+/// An approved release is signed by the approver's own enrolled key: when
+/// `release.json` enrols keys, the corpus's author -- the key `pub` signs
+/// with -- must be one enrolled for `login`. A repository that enrols none
+/// keeps signing with its one `key`.
+fn approver_signs(cfg: &Config, login: &str) -> Result<(), String> {
+    if cfg.keys.is_empty() {
+        return Ok(());
+    }
+    let config = cfg.corpus_dir().join(".publet").join("config");
+    let author = std::fs::read_to_string(&config)
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find_map(|l| l.trim().strip_prefix("author=").map(str::to_owned))
+        })
+        .ok_or_else(|| {
+            format!(
+                "{} sets no `author=`, the key to sign with",
+                config.display()
+            )
+        })?;
+    if cfg.keys_of(login).contains(&author) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{login} approved this release, but the corpus signs as {author}, which \
+             release.json does not enrol for {login}"
+        ))
+    }
+}
+
 /// Cut the release in the prepare's worktree `tree`, detached at `base`:
 /// the plan from main's tree, the release branch (refused if this clone
 /// already has it), with `open_pr` its claim on `origin`, the checks, each
@@ -1062,6 +1103,11 @@ fn cut_in(
             ));
         }
         println!("cutting the plan approved, {approved}");
+    }
+    if let Some(given) = &approval.given {
+        for cut in &cuts {
+            approver_signs(&cut.cfg, &given.by)?;
+        }
     }
     let tags: Vec<String> = cuts.iter().map(|c| c.cfg.git_tag(&c.release)).collect();
     let branch = format!("release/{}", tags.join("+"));
