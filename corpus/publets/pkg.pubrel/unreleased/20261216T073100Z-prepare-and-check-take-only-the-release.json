@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "prepare and check take only the release records pubrel writes (\"… is released as … from commit SHA.\" and \"… was released on … from commit SHA with these changes.\") for another attempt's records, so a summary or change that names a commit no longer stops a release."
-}
