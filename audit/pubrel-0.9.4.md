@@ -25,16 +25,16 @@ None.
 
 1. **§4.1 fuzz targets** (`src/published.rs:135`). `read_object` reads outside input and no fuzz target reaches it, as far as calls can be followed, as at v0.9.3. `publish`, new in this release, reads no file from outside: it runs git and compares commit ids.
 2. **§3.4 and §9.7 a `// covers:` comment that is not true** (`src/record.rs:929`). It says `require_pub`, with no module path, and the test under it checks `PUB_REQUIRED`, the range of `pub` releases pubrel drives, and never calls `require_pub`. It should read `record::PUB_REQUIRED`. The other 46 comments name items in their own module that the test exercises.
+3. **§3.2 property tests** (`Cargo.toml`). proptest is not a dev-dependency, as at v0.9.3. The bump arithmetic (`version::next`) and `ready::canonical` (a plan hashes the same whatever order its keys are written in) are the cases with an invariant to state.
 
 ## Worth considering
 
-3. **§9.8 Related crates** (`README.md:531`). crates.io has `release-plz` 0.5.0 as of 2026-12-16; the row says 0.3.170: re-check the row at 0.5.0.
-4. **§9.8 Related crates** (`README.md:532`). crates.io has `knope` 0.24.0 as of 2026-12-16; the row says 0.23.0: re-check the row at 0.24.0.
-5. **§9.8 Related crates** (`README.md:533`). crates.io has `cargo-release` 1.1.7 as of 2026-12-16; the row says 1.1.6: re-check the row at 1.1.7.
-6. **§9.8 Related crates** (`README.md:539`). crates.io has `cargo-semver-checks` 0.52.0 as of 2026-12-16; the row says 0.51.0: re-check the row at 0.52.0. The CI example at `README.md:467` names the same version.
-7. **§9.8 Related crates** (`README.md:540`). crates.io has `publet-core` 0.2.1 as of 2026-12-16; the row says 0.1.4, which is what `Cargo.lock` holds: re-check the row at 0.2.1 when pubrel moves.
-8. **§9.8 Related crates** (`README.md:542`). The machine flags `toml_edit` 0.22 against 0.25.21. The row already says 0.25.21 is out, with the date, and why pubrel stays on 0.22 until the crates 0.25 brings in are vetted. Nothing to change here.
-9. **§3.2 property tests** (`Cargo.toml`). proptest is not a dev-dependency, as at v0.9.3. The bump arithmetic (`version::next`) and `ready::canonical` (a plan hashes the same whatever order its keys are written in) are the cases with an invariant to state.
+4. **§9.8 Related crates** (`README.md:531`). crates.io has `release-plz` 0.5.0 as of 2026-12-16; the row says 0.3.170: re-check the row at 0.5.0.
+5. **§9.8 Related crates** (`README.md:532`). crates.io has `knope` 0.24.0 as of 2026-12-16; the row says 0.23.0: re-check the row at 0.24.0.
+6. **§9.8 Related crates** (`README.md:533`). crates.io has `cargo-release` 1.1.7 as of 2026-12-16; the row says 1.1.6: re-check the row at 1.1.7.
+7. **§9.8 Related crates** (`README.md:539`). crates.io has `cargo-semver-checks` 0.52.0 as of 2026-12-16; the row says 0.51.0: re-check the row at 0.52.0. The CI example at `README.md:467` names the same version.
+8. **§9.8 Related crates** (`README.md:540`). crates.io has `publet-core` 0.2.1 as of 2026-12-16; the row says 0.1.4, which is what `Cargo.lock` holds: re-check the row at 0.2.1 when pubrel moves.
+9. **§9.8 Related crates** (`README.md:542`). The machine flags `toml_edit` 0.22 against 0.25.21. The row already says 0.25.21 is out, with the date, and why pubrel stays on 0.22 until the crates 0.25 brings in are vetted. Nothing to change here.
 10. **§3.3 oracles** (`src/version.rs`). `version::next` is checked only against hand-written expected versions. `semver` is already a dependency, and `VersionReq` "^0.3.1" is Cargo's own reading of what a compatible bump is: a test could ask it whether each bump `next` makes is, or is not, compatible. Under the declared RS-TEST-01 exception, so not a gap yet.
 11. **§9.2 module docs**. 53 private items have no docs (`clippy::missing_docs_in_private_items`), the same count as v0.9.3. Every module opens with a `//!` doc, and the code this release adds (`publish`, `refresh_fuzz_lock`) is documented.
 12. **§10.1 writing**. 41 sentences join two ideas with a semicolon, the count at v0.9.3. The text this release adds has none.
@@ -45,7 +45,7 @@ None.
 <!-- rule 3.2 judged -->
 ### §3.2 Property tests
 
-Verdict: falls short, finding 9. `Cargo.toml` has no dev-dependencies, so there is no proptest. The unit tests state examples, which is right for what they check, but two invariants would hold at random sizes: a bump never lowers a version, and a plan's hash does not depend on key order. Not blocking: the fuzz targets already run the version arithmetic on random input, and found its one bug (`u64::MAX`).
+Verdict: falls short, finding 3. `Cargo.toml` has no dev-dependencies, so there is no proptest. The unit tests state examples, which is right for what they check, but two invariants would hold at random sizes: a bump never lowers a version, and a plan's hash does not depend on key order. Not blocking: the fuzz targets already run the version arithmetic on random input, and found its one bug (`u64::MAX`).
 <!-- /rule -->
 
 <!-- rule 3.3 judged -->
@@ -159,7 +159,7 @@ Verdict: falls short, finding 2. The comments that name module-private items do 
 <!-- rule 9.8 judged -->
 ### §9.8 Related tools
 
-Verdict: worth considering, findings 3 to 8. The section says how each tool was checked (`cargo info`, then its source or README) and each row has the version checked, as the rule asks. Six of the eight are no longer the newest on crates.io. The rows were already a version behind on 2026-12-15, so nothing here is new, and the claim in each row, the version checked, is still true. Re-reading five tools' approaches to move the version is work for a docs change. The `toml_edit` row is current: it says what is out and why pubrel stays.
+Verdict: worth considering, findings 4 to 9. The section says how each tool was checked (`cargo info`, then its source or README) and each row has the version checked, as the rule asks. Six of the eight are no longer the newest on crates.io. The rows were already a version behind on 2026-12-15, so nothing here is new, and the claim in each row, the version checked, is still true. Re-reading five tools' approaches to move the version is work for a docs change. The `toml_edit` row is current: it says what is out and why pubrel stays.
 
 What the machine found:
 - `README.md:531`: `release-plz` 0.3.170; not a dependency; crates.io: 0.5.0: is the claim checked by a run?
