@@ -20,6 +20,13 @@ Feature: A release may open with a summary
     And the published summary is "demo 0.1.1 in brief: Checks run faster, and a crash on empty input is gone."
     And the file "corpus/publets/pkg.demo/unreleased/summary.md" does not exist
 
+  Scenario: A summary that names a commit is not taken for another attempt's record
+    Given the summary "0.1.0 went out by mistake from commit abc1234, and is yanked."
+    And the unreleased changes "fixed" pushed to main
+    When I run "pubrel prepare"
+    Then it succeeds
+    And the published summary is "demo 0.1.1 in brief: 0.1.0 went out by mistake from commit abc1234, and is yanked."
+
   Scenario: Recording a change keeps the summary
     Given the summary "A smaller release."
     When I run "pubrel add fixed 'an overflow'"
