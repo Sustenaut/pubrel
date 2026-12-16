@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "prepare refreshes fuzz/Cargo.lock, where cargo-fuzz's workspace records the crate, with the other locks, so a release no longer leaves it naming the version before."
+}

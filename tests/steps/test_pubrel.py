@@ -31,6 +31,7 @@ scenarios("../features/withdraw.feature")
 scenarios("../features/unfinished.feature")
 scenarios("../features/fragments.feature")
 scenarios("../features/ready.feature")
+scenarios("../features/publish.feature")
 
 
 # --- givens ------------------------------------------------------------------
@@ -75,6 +76,13 @@ def released_again(pkg, category: str, change: str):
 
 @given(parsers.parse('the tag "{tag}" already exists'))
 def tag_exists(pkg, tag: str):
+    # As CI's `pubrel tag` makes it: on origin too.
+    pkg.git("tag", tag)
+    pkg.git("push", "-q", "origin", tag)
+
+
+@given(parsers.parse('the tag "{tag}" exists here and not on origin'))
+def tag_here_only(pkg, tag: str):
     pkg.git("tag", tag)
 
 
@@ -1180,3 +1188,25 @@ def branch_squash_merged(pkg, branch: str, tag: str):
     pkg.git("tag", "-a", tag, "-m", tag)
     pkg.git("push", "-q", "origin", tag)
     assert pkg.run("git", "merge-base", "--is-ancestor", branch, "main").returncode != 0
+
+
+@given("a fuzz workspace that depends on the crate, with its own Cargo.lock")
+def fuzz_workspace(pkg):
+    # cargo-fuzz's layout: a workspace of its own under fuzz/, with a path
+    # dependency on the crate, whose version its lockfile records.
+    fuzz = pkg.root / "fuzz"
+    (fuzz / "src").mkdir(parents=True)
+    (fuzz / "src" / "lib.rs").write_text("// fuzz targets\n")
+    (fuzz / "Cargo.toml").write_text(
+        '[package]\nname = "demo-fuzz"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n'
+        '[dependencies]\ndemo = { path = ".." }\n\n[workspace]\nmembers = ["."]\n')
+    pkg.ok("cargo", "generate-lockfile", "--offline", cwd=fuzz)
+    (pkg.root / ".gitignore").write_text("/corpus/.publet/\n/target/\n/fuzz/target/\n")
+    pkg.commit("a fuzz workspace")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@then(parsers.parse('fuzz/Cargo.lock records "{crate}" at "{version}"'))
+def fuzz_lock_records(pkg, crate: str, version: str):
+    text = (pkg.root / "fuzz" / "Cargo.lock").read_text()
+    assert f'name = "{crate}"\nversion = "{version}"' in text, text
