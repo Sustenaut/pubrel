@@ -7,6 +7,20 @@ criteria = "safe-to-deploy"
 delta = "5.0.0 -> 5.1.0"
 notes = "Delta read by Claude, findings in Sustenaut/pubrel#121; not a cryptographer's review. Base 5.0.0 is exempt, not audited."
 
+[[trusted.aws-lc-rs]]
+criteria = "safe-to-deploy"
+user-id = 156764 # Justin W Smith (justsmth)
+start = "2023-04-11"
+end = "2027-10-09"
+notes = "David decided on 2026-12-14 to trust AWS's publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign and Sustenaut/publet, with the same end date. They arrive with publet-core 0.3, through pubsign."
+
+[[trusted.aws-lc-sys]]
+criteria = "safe-to-deploy"
+user-id = 156764 # Justin W Smith (justsmth)
+start = "2022-11-09"
+end = "2027-10-09"
+notes = "David decided on 2026-12-14 to trust AWS's publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign and Sustenaut/publet, with the same end date. They arrive with publet-core 0.3, through pubsign."
+
 [[trusted.itoa]]
 criteria = "safe-to-deploy"
 user-id = 3618 # David Tolnay (dtolnay)
@@ -27,6 +41,13 @@ user-id = 443263 # Schryer (schryer)
 start = "2026-10-09"
 end = "2027-10-09"
 notes = "Published by pubrel's own author from the publet repository, where it is developed, fuzzed and released under the same rules as pubrel."
+
+[[trusted.pubsign]]
+criteria = "safe-to-deploy"
+user-id = 443263 # Schryer (schryer)
+start = "2026-12-16"
+end = "2027-12-16"
+notes = "First-party, as publet-core is: published by pubrel's own author from Sustenaut/pubsign, whose own supply chain is vetted; it forbids unsafe code. Reaches pubrel through publet-core 0.3, which verifies ML-DSA-87 signatures with it."
 
 [[trusted.serde]]
 criteria = "safe-to-deploy"

@@ -40,7 +40,7 @@ Feature: A release is checked against the key the repository names
     And release.json names the identity claim as its key
     And I run "pubrel check origin/main"
     Then it fails
-    And stderr mentions "is not an ed25519 key"
+    And stderr mentions "is not an mldsa87 or ed25519 key"
 
   Scenario: A release record altered after publishing fails
     When a branch records "added" "a feature" and is released

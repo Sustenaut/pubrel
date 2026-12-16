@@ -91,7 +91,7 @@ jobs:
           }
         }
       layout: "-Dsonar.sources=src -Dsonar.tests=tests,fuzz"
-      tools: "[{\"crate\": \"publet-cli\", \"git\": \"https://github.com/Sustenaut/publet\", \"tag\": \"publet-core-v0.2.1\"}]"
+      tools: "[{\"crate\": \"publet-cli\", \"git\": \"https://github.com/Sustenaut/publet\", \"tag\": \"v0.6.1\"}]"
     secrets: { SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}' }
     permissions:
       actions: read

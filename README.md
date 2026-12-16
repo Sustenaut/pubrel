@@ -551,12 +551,12 @@ cargo install --locked pubrel
 Each GitHub release also names its own version
 (`cargo install --locked pubrel --version X.Y.Z`).
 
-Cutting a release (`pubrel prepare`) drives a released `pub` (0.1 to 0.5) to
+Cutting a release (`pubrel prepare`) drives a released `pub` (0.1 to 0.6) to
 build and publish the package publet, which signs it. That happens on the
 machine of whoever cuts it:
 
 ```sh
-cargo install --locked --git https://github.com/schryer/publet --tag v0.2.0 publet-cli
+cargo install --locked --git https://github.com/Sustenaut/publet --tag v0.6.1 publet-cli
 ```
 
 Everything else (`next`, `check`, `tag`, `changelog`) reads the package

@@ -172,14 +172,20 @@ fn bytes<'a>(object: &'a Object, field: &str) -> Option<&'a [u8]> {
     }
 }
 
-/// An ed25519 key's public key, from its `key` object.
-fn public_key(cfg: &Config, key_cid: &str) -> Result<Vec<u8>, String> {
+/// A key's algorithm and public key, as its `key` object states them.
+type PublicKey = (SigAlg, Vec<u8>);
+
+/// A key's algorithm and public key, from its `key` object: `mldsa87`
+/// (ML-DSA-87, what publet signs new work with) or `ed25519` (the legacy
+/// algorithm every release before publet-core 0.3 was signed with).
+fn public_key(cfg: &Config, key_cid: &str) -> Result<PublicKey, String> {
     let key = load(cfg, key_cid)?;
-    if key.kind() != "key" || text(&key, "alg") != Some("ed25519") {
-        return Err(format!("{key_cid} is not an ed25519 key"));
-    }
+    let alg = (key.kind() == "key")
+        .then(|| text(&key, "alg").and_then(SigAlg::from_id))
+        .flatten()
+        .ok_or_else(|| format!("{key_cid} is not an mldsa87 or ed25519 key"))?;
     bytes(&key, "pubkey")
-        .map(<[u8]>::to_vec)
+        .map(|b| (alg, b.to_vec()))
         .ok_or_else(|| format!("{key_cid} states no public key"))
 }
 
@@ -188,7 +194,7 @@ fn public_key(cfg: &Config, key_cid: &str) -> Result<Vec<u8>, String> {
 fn signed_by(
     cfg: &Config,
     key_cid: &str,
-    public: &[u8],
+    (alg, public): &PublicKey,
     cid: &str,
     purpose: &str,
 ) -> Result<bool, String> {
@@ -212,16 +218,12 @@ fn signed_by(
         let (Some(found), Some(value)) = (text(&sig, "purpose"), bytes(&sig, "value")) else {
             continue;
         };
-        if publet_core::verify(
-            SigAlg::Ed25519,
-            public,
-            value,
-            found,
-            purpose,
-            target.bytes(),
-        )
-        .is_ok()
-        {
+        // A signature names its algorithm; one that is not its key's cannot
+        // be that key's signature.
+        if text(&sig, "alg") != Some(alg.id()) {
+            continue;
+        }
+        if publet_core::verify(*alg, public, value, found, purpose, target.bytes()).is_ok() {
             return Ok(true);
         }
     }
@@ -233,10 +235,12 @@ fn signed_by(
 /// newer key's object names the older in `rotates` and is signed, for the
 /// rotation purpose, by both keys (publet spec Section 10.5). The chain
 /// stops at the first link that is not, or after [`MAX_ROTATIONS`].
-fn key_chain(cfg: &Config, key_cid: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+fn key_chain(cfg: &Config, key_cid: &str) -> Result<Vec<(String, PublicKey)>, String> {
     let mut chain = vec![(key_cid.to_owned(), public_key(cfg, key_cid)?)];
     while chain.len() <= MAX_ROTATIONS {
-        let (newest, newest_public) = chain.last().cloned().unwrap_or_default();
+        let Some((newest, newest_public)) = chain.last().cloned() else {
+            break;
+        };
         let Ok(object) = load(cfg, &newest) else {
             break;
         };
@@ -275,7 +279,7 @@ fn key_chain(cfg: &Config, key_cid: &str) -> Result<Vec<(String, Vec<u8>)>, Stri
 /// # Errors
 ///
 /// Returns a message if the key object cannot be loaded, is not an
-/// `ed25519` key, or states no public key; if `cid` cannot be loaded; if
+/// `mldsa87` or `ed25519` key, or states no public key; if `cid` cannot be loaded; if
 /// the corpus's `objects/` cannot be listed; or if no `sig` object there,
 /// by that key, targets `cid` with a signature that verifies.
 pub fn require_signed(cfg: &Config, cid: &str) -> Result<(), String> {
@@ -334,12 +338,16 @@ mod tests {
     }
 
     fn key_bytes(seed: u8, rotates: Option<&Cid>) -> (Vec<u8>, [u8; 32]) {
+        key_bytes_with(SigAlg::Ed25519, seed, rotates)
+    }
+
+    fn key_bytes_with(alg: SigAlg, seed: u8, rotates: Option<&Cid>) -> (Vec<u8>, [u8; 32]) {
         let secret = [seed; 32];
-        let public = publet_core::verifying_key(SigAlg::Ed25519, &secret).unwrap();
+        let public = publet_core::verifying_key(alg, &secret).unwrap();
         let author = Cid::of(&public, HashAlg::Sha2_256).to_string();
         let mut b = Object::builder("key", &author)
             .created("2026-10-12T00:00:00Z")
-            .field("alg", V::Text("ed25519".into()))
+            .field("alg", V::Text(alg.id().into()))
             .field("pubkey", V::Bytes(public))
             .field("principal", V::Text("human".into()));
         if let Some(r) = rotates {
@@ -355,11 +363,22 @@ mod tests {
         target: &Cid,
         bytes: &[u8],
     ) -> Vec<u8> {
-        let value = publet_core::sign(SigAlg::Ed25519, secret, purpose, bytes).unwrap();
+        sig_bytes_with(SigAlg::Ed25519, key, secret, purpose, target, bytes)
+    }
+
+    fn sig_bytes_with(
+        alg: SigAlg,
+        key: &Cid,
+        secret: &[u8; 32],
+        purpose: &str,
+        target: &Cid,
+        bytes: &[u8],
+    ) -> Vec<u8> {
+        let value = publet_core::sign(alg, secret, purpose, bytes).unwrap();
         Object::builder("sig", &key.to_string())
             .created("2026-10-12T00:00:00Z")
             .field("target", V::Text(target.to_string()))
-            .field("alg", V::Text("ed25519".into()))
+            .field("alg", V::Text(alg.id().into()))
             .field("value", V::Bytes(value))
             .field("purpose", V::Text(purpose.into()))
             .build()
@@ -428,6 +447,95 @@ mod tests {
         );
         assert!(require_signed(&cfg, &cid).is_err());
 
+        put(
+            &cfg,
+            &sig_bytes(&old, &old_secret, "rotation", &new, &new_bytes),
+        );
+        assert_eq!(require_signed(&cfg, &cid), Ok(()));
+    }
+
+    // covers: published::require_signed
+    // An ML-DSA-87 release key's signature verifies, on a sha2-384 record;
+    // the same bytes under the name of another algorithm do not.
+    #[test]
+    fn an_mldsa87_release_key_verifies_and_its_algorithm_must_match() {
+        let (key_bytes, secret) = key_bytes_with(SigAlg::MlDsa87, 5, None);
+        let key = Cid::of(&key_bytes, HashAlg::Sha2_256);
+        let (_dir, cfg) = corpus(&key);
+        put(&cfg, &key_bytes);
+        let record = Object::builder("claim.prose", &key.to_string())
+            .created("2026-12-16T00:00:00Z")
+            .field("content", V::Text("demo 0.2.0 is released.".into()))
+            .build()
+            .unwrap();
+        let record_cid = Cid::of(&record, HashAlg::Sha2_384);
+        std::fs::write(path_of(&cfg, &record_cid.to_string()), &record).unwrap();
+        let cid = record_cid.to_string();
+        assert!(cid.starts_with("pub:sha2-384:"), "{cid}");
+
+        let value = publet_core::sign(SigAlg::MlDsa87, &secret, "authored", &record).unwrap();
+        let mislabelled = Object::builder("sig", &key.to_string())
+            .created("2026-12-16T00:00:00Z")
+            .field("target", V::Text(cid.clone()))
+            .field("alg", V::Text("ed25519".into()))
+            .field("value", V::Bytes(value))
+            .field("purpose", V::Text("authored".into()))
+            .build()
+            .unwrap();
+        put(&cfg, &mislabelled);
+        assert!(require_signed(&cfg, &cid).is_err());
+
+        put(
+            &cfg,
+            &sig_bytes_with(
+                SigAlg::MlDsa87,
+                &key,
+                &secret,
+                "authored",
+                &record_cid,
+                &record,
+            ),
+        );
+        assert_eq!(require_signed(&cfg, &cid), Ok(()));
+    }
+
+    // covers: published::require_signed
+    // The succession a package's key makes: an ML-DSA-87 key that rotates
+    // from the legacy Ed25519 one, both signing the rotation. Releases the
+    // Ed25519 key signed still verify once release.json names the new key.
+    #[test]
+    fn a_legacy_ed25519_release_verifies_after_succession_to_mldsa87() {
+        let (old_bytes, old_secret) = key_bytes(6, None);
+        let old = Cid::of(&old_bytes, HashAlg::Sha2_256);
+        let (new_bytes, new_secret) = key_bytes_with(SigAlg::MlDsa87, 7, Some(&old));
+        let new = Cid::of(&new_bytes, HashAlg::Sha2_256);
+        let (_dir, cfg) = corpus(&new);
+        put(&cfg, &old_bytes);
+        put(&cfg, &new_bytes);
+        let record = Object::builder("claim.prose", &old.to_string())
+            .created("2026-10-12T00:00:00Z")
+            .field("content", V::Text("demo 0.1.0 is released.".into()))
+            .build()
+            .unwrap();
+        let record_cid = put(&cfg, &record);
+        put(
+            &cfg,
+            &sig_bytes(&old, &old_secret, "authored", &record_cid, &record),
+        );
+        let cid = record_cid.to_string();
+        assert!(require_signed(&cfg, &cid).is_err());
+
+        put(
+            &cfg,
+            &sig_bytes_with(
+                SigAlg::MlDsa87,
+                &new,
+                &new_secret,
+                "rotation",
+                &new,
+                &new_bytes,
+            ),
+        );
         put(
             &cfg,
             &sig_bytes(&old, &old_secret, "rotation", &new, &new_bytes),

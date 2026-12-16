@@ -30,10 +30,20 @@ version = "0.12.1"
 criteria = "safe-to-deploy"
 notes = "Ships in pubrel through publet-core 0.1.4 (via digest, for sha2 0.11 and ed25519-dalek 3); replaces 0.10.4, which has GHSA-qwgh-2vcv-g2f7. Imported audits chain to 0.10.4 (Zcash crypto-reviewed delta 0.10.3 to 0.10.4); nothing covers 0.10.4 to 0.12.1 (9 files, +964/-281). 22 unsafe uses in src. No advisory against 0.12.1. As of 2026-10-28. Review by 2027-01-28."
 
+[[exemptions.cc]]
+version = "1.4.5"
+criteria = "safe-to-deploy"
+notes = "Build-time only: compiles AWS-LC's C for aws-lc-sys, through cmake; nothing of it ships in pubrel. Arrived with publet-core 0.3 (via pubsign 0.1.1 and aws-lc-rs). Pinned to the version Sustenaut/publet exempts; no imported audit covers it. As of 2026-12-16. Review by 2027-03-16."
+
 [[exemptions.cfg-if]]
 version = "1.0.5"
 criteria = "safe-to-deploy"
 notes = "Imported audits as of 2026-10-09 reach 1.0.4 (full audits by Google and the Bytecode Alliance, deltas by ISRG); the 1.0.4 to 1.0.5 diff is not audited in any imported set."
+
+[[exemptions.cmake]]
+version = "0.1.58"
+criteria = "safe-to-deploy"
+notes = "Build-time only: drives AWS-LC's CMake build for aws-lc-sys; nothing of it ships in pubrel. Arrived with publet-core 0.3. Sustenaut/publet exempts the same version; imported audits reach 0.1.49. As of 2026-12-16. Review by 2027-03-16."
 
 [[exemptions.const-oid]]
 version = "0.10.2"
@@ -70,6 +80,16 @@ version = "3.0.0"
 criteria = "safe-to-deploy"
 notes = "Ships in pubrel through publet-core 0.1.4, which checks the package publet's signatures with it. No audit of any version in any cargo-vet registry set; 2.2.0 was exempt. Diff from 2.2.0: 18 files, +813/-293. 4 unsafe uses in src. No advisory against 3.0.0 (RUSTSEC-2022-0093 is fixed from 2.0). As of 2026-10-28. Review by 2027-01-28."
 
+[[exemptions.find-msvc-tools]]
+version = "0.1.15"
+criteria = "safe-to-deploy"
+notes = "Build-time only, through cc: finds MSVC on Windows hosts; nothing of it ships in pubrel. Arrived with publet-core 0.3. Pinned to the version Sustenaut/publet locks. As of 2026-12-16. Review by 2027-03-16."
+
+[[exemptions.getrandom]]
+version = "0.4.3"
+criteria = "safe-to-deploy"
+notes = "Build-time only here, through jobserver and cc for aws-lc-sys's build; nothing of this version ships in pubrel. Arrived with publet-core 0.3. Sustenaut/publet exempts the same version. As of 2026-12-16. Review by 2027-03-16."
+
 [[exemptions.hashbrown]]
 version = "0.17.1"
 criteria = "safe-to-deploy"
@@ -85,6 +105,16 @@ version = "2.14.2"
 criteria = "safe-to-deploy"
 notes = "Imported audits as of 2026-10-09 reach 2.14.0 (Google, Mozilla, Zcash); the 2.14.0 to 2.14.2 diff is not audited in any imported set."
 
+[[exemptions.jobserver]]
+version = "0.1.35"
+criteria = "safe-to-deploy"
+notes = "Build-time only, through cc: shares make's job slots with AWS-LC's build; nothing of it ships in pubrel. Arrived with publet-core 0.3. Sustenaut/publet exempts the same version. As of 2026-12-16. Review by 2027-03-16."
+
+[[exemptions.keccak]]
+version = "0.2.2"
+criteria = "safe-to-deploy"
+notes = "SHAKE256's permutation for pubsign's external mu, through sha3 0.11; ships in pubrel through publet-core 0.3. Copied from Sustenaut/publet and Sustenaut/pubsign, which exempt the same version: imported audits reach 0.1.6, nothing covers 0.1.6 to 0.2.2 (17 files, +1033/-790); unsafe only in the aarch64 SHA3-instruction backend, behind runtime CPU detection. No advisory. pubrel only verifies, so it never computes mu to sign. As of 2026-12-16. Review by 2027-03-16."
+
 [[exemptions.libc]]
 version = "0.2.190"
 criteria = "safe-to-deploy"
@@ -95,10 +125,20 @@ version = "2.8.3"
 criteria = "safe-to-deploy"
 notes = "No full audit in the imported sets as of 2026-10-09; Zcash's safe-to-deploy deltas reach 2.7.5."
 
+[[exemptions.r-efi]]
+version = "6.0.0"
+criteria = "safe-to-deploy"
+notes = "Build-time only, through getrandom for jobserver and cc in aws-lc-sys's build, and only on UEFI targets; nothing of it ships in pubrel. Arrived with publet-core 0.3. Sustenaut/publet exempts the same version. As of 2026-12-16. Review by 2027-03-16."
+
 [[exemptions.sha2]]
 version = "0.11.1"
 criteria = "safe-to-deploy"
 notes = "Ships in pubrel through publet-core 0.1.4 (content identifiers) and ed25519-dalek 3. Imported audits cover 0.10.2 (ISRG) and deltas to 0.10.9; nothing covers 0.10.9 to 0.11.1 (51 files, +1965/-1214). Released 2026-10-12; MSRV 1.88, pubrel's own. 39 unsafe uses in src (SIMD and asm backends). No advisory against 0.11.1 (OSV). As of 2026-10-28. Review by 2027-01-28."
+
+[[exemptions.sha3]]
+version = "0.11.0"
+criteria = "safe-to-deploy"
+notes = "SHAKE256 for pubsign's external mu (FIPS 204 section 6.2), as aws-lc-rs exposes no SHAKE; ships in pubrel through publet-core 0.3. Copied from Sustenaut/publet and Sustenaut/pubsign, which exempt the same version: imported audits reach 0.10.8, nothing covers 0.10.8 to 0.11.0 (40 files, +547/-1121). forbid(unsafe_code). No advisory. As of 2026-12-16. Review by 2027-03-16."
 
 [[exemptions.signature]]
 version = "3.0.0"
