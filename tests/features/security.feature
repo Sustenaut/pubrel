@@ -96,6 +96,24 @@ Feature: A release carries a signed record of its security checks
     And the manifest states "0.1.0"
     And origin has no branch "release/v0.1.1"
 
+  Scenario: An approved release is signed by a key enrolled for its approver
+    Given release.json enrols its key for "octo-cat"
+    And the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
+    When I run "pubrel prepare --approved-by Octo-Cat --approval https://github.com/o/r/pull/7"
+    Then it succeeds
+    And the published security record lists the approval "approved_by" as "Octo-Cat"
+
+  Scenario: An approver whose key is not the corpus's author stops the release
+    Given release.json enrols its key for "mona"
+    And the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
+    When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
+    Then it fails
+    And stderr mentions "octo-cat approved this release, but the corpus signs as"
+    And the manifest states "0.1.0"
+    And origin has no branch "release/v0.1.1"
+
   Scenario: A release cut on a laptop records no approval
     Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
     And the unreleased changes "fixed" pushed to main
