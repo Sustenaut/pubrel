@@ -23,14 +23,17 @@ Earlier versions get no separate fixes.
 
 - every object they read must hash to the identifier that names it;
 - a release's `identity` and `release` claims must carry a valid signature
-  (ML-DSA-87, or legacy Ed25519) by the key `release.json` names, or by a
-  key it rotates from.
+  (ML-DSA-87, or legacy Ed25519) by a key `release.json` trusts, or by a
+  key one of those rotates from. It trusts every key enrolled under `keys`,
+  by GitHub login; when it enrols none, the one key it names in `key`.
   So must its `security` claim when `release.json` declares security
   checks, and its `summary` claim when it has one.
 
-If `release.json` names no `key`, they print a warning and do not check
-signatures. The key is trusted because the repository names it, so a change
-to `key` is a change to `release.json`, reviewed like any other.
+If `release.json` has neither `key` nor `keys`, they print a warning and do
+not check signatures. A key is trusted because the repository names it, so a
+change to `key` or `keys` is a change to `release.json`, reviewed like any
+other. When it enrols `keys`, `prepare --approved-by LOGIN` refuses before
+anything changes unless the corpus's author is a key enrolled for that login.
 
 A rotation carries that trust back to an earlier key only when the newer
 key's object names it in `rotates` and both keys signed that object for the
