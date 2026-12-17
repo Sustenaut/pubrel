@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "A package's release key may be ML-DSA-87 (mldsa87), and records named by sha2-384 identifiers are read: pubrel moves to publet-core 0.3. Releases signed with the legacy Ed25519 key still verify, also after a key succession to an ML-DSA-87 key"
-}

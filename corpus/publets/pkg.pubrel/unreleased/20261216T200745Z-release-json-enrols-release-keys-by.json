@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "release.json enrols release keys by GitHub login under `keys`: check and tag accept a release signed by any of them, prepare --approved-by refuses when the corpus does not sign as a key enrolled for the approver, and `pubrel signer LOGIN` prints the login's one ML-DSA-87 key"
-}
