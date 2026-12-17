@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "README and SECURITY.md say which keys a release must be signed by once release.json enrols keys by login"
-}

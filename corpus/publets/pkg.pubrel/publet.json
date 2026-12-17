@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.9.4 is released as v0.9.4 from commit 485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc.",
+      "content": "pubrel 0.9.5 is released as v0.9.5 from commit 16dcdb21a9663768c2f0162098b1e45b25d10033.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.9.4",
+            "0.9.5",
             "pubrel --version",
-            "pubrel 0.9.4",
-            "v0.9.4",
-            "485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc"
+            "pubrel 0.9.5",
+            "v0.9.5",
+            "16dcdb21a9663768c2f0162098b1e45b25d10033"
           ]
         ]
       },
-      "scope": "the published release v0.9.4 of pubrel",
+      "scope": "the published release v0.9.5 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc"
+          "revision": "16dcdb21a9663768c2f0162098b1e45b25d10033"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.9.4 was released on 2026-12-16 from commit 485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc with these changes.",
+      "content": "pubrel 0.9.5 was released on 2026-12-17 from commit 16dcdb21a9663768c2f0162098b1e45b25d10033 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,33 +57,41 @@
         ],
         "rows": [
           [
+            "added",
+            "A package's release key may be ML-DSA-87 (mldsa87), and records named by sha2-384 identifiers are read: pubrel moves to publet-core 0.3. Releases signed with the legacy Ed25519 key still verify, also after a key succession to an ML-DSA-87 key"
+          ],
+          [
             "fixed",
-            "prepare refreshes fuzz/Cargo.lock, where cargo-fuzz's workspace records the crate, with the other locks, so a release no longer leaves it naming the version before."
+            "The README's related-crates row, SECURITY.md and the published module's docs say pubrel verifies ML-DSA-87 and legacy Ed25519 signatures, not Ed25519 alone"
+          ],
+          [
+            "fixed",
+            "SECURITY.md says pubsign is trusted as the project's own crate, and aws-lc-rs and aws-lc-sys through their publisher on the project's decision"
           ],
           [
             "added",
-            "pubrel publish runs cargo publish --locked for a cargo-package release only from a clean checkout whose HEAD is the commit the manifest version's tag names, of a version the package publet records as released; --dry-run passes through."
+            "release.json enrols release keys by GitHub login under `keys`: check and tag accept a release signed by any of them, prepare --approved-by refuses when the corpus does not sign as a key enrolled for the approver, and `pubrel signer LOGIN` prints the login's one ML-DSA-87 key"
           ],
           [
             "fixed",
-            "prepare and check take only the release records pubrel writes (\"… is released as … from commit SHA.\" and \"… was released on … from commit SHA with these changes.\") for another attempt's records, so a summary or change that names a commit no longer stops a release."
+            "README and SECURITY.md say which keys a release must be signed by once release.json enrols keys by login"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.4 of pubrel",
+      "scope": "the published release v0.9.5 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc"
+          "revision": "16dcdb21a9663768c2f0162098b1e45b25d10033"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.9.4 passed these security checks before release on 2026-12-16.",
+      "content": "pubrel 0.9.5 passed these security checks before release on 2026-12-17.",
       "data": {
         "columns": [
           {
@@ -115,7 +123,7 @@
             "supply-chain audits",
             "cargo vet --locked",
             "cargo-vet 0.10.2",
-            "Vetting Succeeded (26 fully audited, 1 partially audited, 16 exempted)"
+            "Vetting Succeeded (34 fully audited, 1 partially audited, 24 exempted)"
           ],
           [
             "check",
@@ -129,14 +137,14 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.61.0",
-            "audit/pubrel-0.9.4.md: pubrel 0.9.4 audited on 2026-12-16 by pubrules audit prepare (pubrules 0.61.0), judged rules reviewed by Claude Code following rust-crate-quality against the current standard (4"
+            "audit/pubrel-0.9.5.md: pubrel 0.9.5 audited on 2026-12-16 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "e6a4960f44887d97ef7978baf51dbfcb12c89ef2 (2026-12-15)"
+            "34c4348eb368207fb6b5322181ae126a39881ce6 (2026-12-16)"
           ],
           [
             "fact",
@@ -150,16 +158,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.4 of pubrel",
+      "scope": "the published release v0.9.5 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "485f500ac56f0dc57b13e07e3e48c0eca6bbbbdc"
+          "revision": "16dcdb21a9663768c2f0162098b1e45b25d10033"
         }
       ]
     }
   },
-  "created": "2026-12-16T00:00:00Z",
+  "created": "2026-12-17T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
