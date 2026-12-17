@@ -22,14 +22,18 @@ Earlier versions get no separate fixes.
 `publet-core`, without `pub`:
 
 - every object they read must hash to the identifier that names it;
-- a release's `identity` and `release` claims must carry a valid Ed25519
-  signature by the key `release.json` names, or by a key it rotates from.
+- a release's `identity` and `release` claims must carry a valid signature
+  (ML-DSA-87, or legacy Ed25519) by a key `release.json` trusts, or by a
+  key one of those rotates from. It trusts every key enrolled under `keys`,
+  by GitHub login; when it enrols none, the one key it names in `key`.
   So must its `security` claim when `release.json` declares security
   checks, and its `summary` claim when it has one.
 
-If `release.json` names no `key`, they print a warning and do not check
-signatures. The key is trusted because the repository names it, so a change
-to `key` is a change to `release.json`, reviewed like any other.
+If `release.json` has neither `key` nor `keys`, they print a warning and do
+not check signatures. A key is trusted because the repository names it, so a
+change to `key` or `keys` is a change to `release.json`, reviewed like any
+other. When it enrols `keys`, `prepare --approved-by LOGIN` refuses before
+anything changes unless the corpus's author is a key enrolled for that login.
 
 A rotation carries that trust back to an earlier key only when the newer
 key's object names it in `rotates` and both keys signed that object for the
@@ -63,8 +67,11 @@ runs:**
 - `cargo vet`: every dependency is covered by an audit imported from
   Mozilla, Google, the Bytecode Alliance, Zcash, ISRG or Embark Studios, by
   a publisher those organisations trust, or by an exemption that records
-  the evidence that does exist (`supply-chain/`). publet-core is trusted as
-  this project's own crate. curve25519-dalek 5.1.0 is covered by an
+  the evidence that does exist (`supply-chain/`). publet-core and pubsign
+  are trusted as this project's own crates. aws-lc-rs and aws-lc-sys, the
+  AWS-LC code that verifies ML-DSA-87 signatures, are trusted through their
+  publisher (justsmth) on this project's own decision of 2026-12-14, not on
+  an imported audit. curve25519-dalek 5.1.0 is covered by an
   exemption for 5.0.0 and this project's own audit of what changed since;
 - OSV-Scanner, against the dependencies in `Cargo.lock`;
 - on a pull request, GitHub's dependency review of what it adds.

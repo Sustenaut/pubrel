@@ -234,11 +234,12 @@ six letters, a month 01 to 12 and a four-digit year, such as `PKG-STHEME-11-2026
 `pub` publishes no publet under another, so every command refuses one, and `check` fails
 the pull request that brings it.
 
-`key` is the key a release must be signed by: the corpus's author, which
-`pubrel init` records. `check` and `tag` verify that the package publet's
-`identity` and `release` claims carry a valid signature by it, and that every
-object they read hashes to its identifier. Without `key` they warn and do
-not check signatures.
+`key` is the corpus's author, which `pubrel init` records. When
+`release.json` enrols no `keys` (see [Keys enrolled by login](#keys-enrolled-by-login)),
+it is the key a release must be signed by: `check` and `tag` verify that the
+package publet's `identity` and `release` claims carry a valid signature by
+it, and that every object they read hashes to its identifier. Without `key`
+or `keys` they warn and do not check signatures.
 
 A key is replaced by rotating it (`pub sign --rotate`, publet spec Section
 10.5): a new key object names the old one in `rotates`, and both keys sign
@@ -563,7 +564,7 @@ pubrel builds on these rather than reimplementing them:
 | Crate | Version | What pubrel uses it for |
 |---|---|---|
 | [cargo-semver-checks](https://crates.io/crates/cargo-semver-checks) | 0.51.0 | Run as a tool, to compare a crate's API with its last release. |
-| [`publet-core`](https://crates.io/crates/publet-core) | 0.1.4 | Canonical CBOR, content identifiers and Ed25519, to read the package publet back and verify its signatures. |
+| [`publet-core`](https://crates.io/crates/publet-core) | 0.3.0 | Canonical CBOR, content identifiers and signatures (ML-DSA-87, and legacy Ed25519), to read the package publet back and verify its signatures. |
 | [`semver`](https://crates.io/crates/semver) | 1 | Versions, and the range of `pub` releases it drives. |
 | [`toml_edit`](https://crates.io/crates/toml_edit) | 0.22 | Setting a manifest's version, keeping its comments and layout. 0.25.21 is out (crates.io, 2026-12-16); pubrel stays on 0.22 until the crates 0.25 brings in (`toml_parser`, `toml_writer`, `winnow` 1) are vetted. |
 | [`serde_json`](https://crates.io/crates/serde_json) | 1 | `release.json`, the unreleased changes and the corpus lock. |

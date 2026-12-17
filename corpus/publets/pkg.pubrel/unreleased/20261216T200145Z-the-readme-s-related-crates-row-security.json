@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The README's related-crates row, SECURITY.md and the published module's docs say pubrel verifies ML-DSA-87 and legacy Ed25519 signatures, not Ed25519 alone"
+}
