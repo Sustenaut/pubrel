@@ -23,9 +23,10 @@ Earlier versions get no separate fixes.
 
 - every object they read must hash to the identifier that names it;
 - a release's `identity` and `release` claims must carry a valid signature
-  (ML-DSA-87, or legacy Ed25519) by a key `release.json` trusts, or by a
-  key one of those rotates from. It trusts every key enrolled under `keys`,
-  by GitHub login; when it enrols none, the one key it names in `key`.
+  (ML-DSA-87, or legacy Ed25519) by a key `release.json` trusts: every key
+  enrolled under `keys`, by GitHub login, or, when it enrols none, the one
+  key it names in `key`. When the release names who approved it, only that
+  login's keys count (see below).
   So must its `security` claim when `release.json` declares security
   checks, and its `summary` claim when it has one.
 
@@ -35,15 +36,15 @@ change to `key` or `keys` is a change to `release.json`, reviewed like any
 other. When it enrols `keys`, `prepare --approved-by LOGIN` refuses before
 anything changes unless the corpus's author is a key enrolled for that login.
 
-A rotation carries that trust back to an earlier key only when the newer
-key's object names it in `rotates` and both keys signed that object for the
-purpose `rotation` (publet spec Section 10.5). A key that merely claims to
-rotate from the release key, signed by itself alone, gains nothing. At most
-64 rotations are followed. A key a rotation retired counts only on a record
-of a version older than a release its successor signed, by the order of
-versions in the package publet's history and never by a date. The release
-being checked is the newest, so a retired key cannot sign it, and removing
-a key from `keys` after its succession ends its authority over new releases.
+A key counts only while `release.json` trusts it directly. A key reached
+only through a rotation -- the newer key's object names it in `rotates`, and
+both keys signed that object for the purpose `rotation` (publet spec
+Section 10.5) -- never counts. A key still enrolled under `keys` counts even
+after another key rotates from it, as during a succession, until a reviewed
+pull request removes it; from then on it signs no new release, since
+`check` and `tag` verify only the release being cut. Nothing a branch adds to the corpus, such as
+a copied later release, changes this. pubrel follows at most 64 rotations,
+only to name the key that succeeded the signer when it refuses one.
 
 When `release.json` enrols `keys` and a release's security claim names who
 approved it (`approved_by`), `check` and `tag` count only a signature by a
