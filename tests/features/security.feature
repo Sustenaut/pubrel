@@ -47,6 +47,19 @@ Feature: A release carries a signed record of its security checks
     And stderr mentions ".venv has pubrules 0.9.1, but tests/requirements.lock pins 0.15.2: run `make venv`"
     And the manifest states "0.1.0"
 
+  Scenario: The changelog shows a release's own security record, not an abandoned attempt's
+    Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And the unreleased changes "fixed" pushed to main
+    And a release is cut and its branch abandoned as "abandoned"
+    And main moves on with "fixed" "a second fix"
+    And pubrel "withdraw abandoned" has run
+    And release.json declares the security check "licences" that prints "licences ok" with tool "cargo-deny 9.9.9"
+    When the release is cut again
+    And the abandoned branch's objects are added to the release branch
+    And I run "pubrel changelog"
+    Then it succeeds
+    And CHANGELOG.md has "licences: `printf 'checking\nlicences ok\n'` (cargo-deny 9.9.9) -- licences ok" under "### Security checks"
+
   Scenario: A release whose security record lost its signature fails check
     Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
     When a branch records "fixed" "an overflow" and is released
