@@ -73,6 +73,33 @@ pub struct Config {
     pub jsdelivr: Vec<String>,
 }
 
+/// A package's enrolled `keys`, and whether it sets `require-approver`.
+type Enrolment = (BTreeMap<String, Vec<String>>, bool);
+
+/// A package's enrolled `keys` (see `enrolled`), and whether its entry, or
+/// the top it shares, sets `"require-approver": true`: refused without
+/// `keys`, since the setting binds a release to the keys its approver enrols.
+fn keys_and_approver(
+    name: &str,
+    json: &Value,
+    top: &Value,
+    key: Option<String>,
+) -> Result<Enrolment, String> {
+    let keys = enrolled(json.get("keys").or_else(|| top.get("keys")), key)?;
+    let on = json
+        .get("require-approver")
+        .or_else(|| top.get("require-approver"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    if on && keys.is_empty() {
+        return Err(format!(
+            "{name}: `require-approver` binds a release to its approver's keys, so it \
+             needs `keys`, the keys enrolled by GitHub login"
+        ));
+    }
+    Ok((keys, on))
+}
+
 impl Config {
     /// Every package `release.json` at `root` describes.
     ///
@@ -187,18 +214,7 @@ impl Config {
                  cargo-package manifest"
             ));
         }
-        let require_approver = json
-            .get("require-approver")
-            .or_else(|| top.get("require-approver"))
-            .and_then(Value::as_bool)
-            == Some(true);
-        let keys = enrolled(json.get("keys").or_else(|| top.get("keys")), shared("key"))?;
-        if require_approver && keys.is_empty() {
-            return Err(format!(
-                "{name}: `require-approver` binds a release to its approver's keys, so it \
-                 needs `keys`, the keys enrolled by GitHub login"
-            ));
-        }
+        let (keys, require_approver) = keys_and_approver(&name, json, top, shared("key"))?;
         let jsdelivr = match json.get("jsdelivr") {
             None => Vec::new(),
             Some(j) => j
@@ -833,7 +849,6 @@ pub fn releases(cfg: &Config) -> Vec<Release> {
 /// Who approved the release a lock records: the `approved_by` row of its
 /// security claim, which a release cut in CI carries and one cut on a
 /// laptop does not. `None` if there is no such claim or row.
-#[must_use]
 ///
 /// # Errors
 ///

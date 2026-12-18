@@ -1092,6 +1092,25 @@ fn approver_signs(cfg: &Config, login: &str) -> Result<(), String> {
     }
 }
 
+/// Whether `approval` may cut each of `cuts`: an approver's key must be the
+/// corpus's author (see `approver_signs`), and a package that sets
+/// `require-approver` needs an approver.
+fn approval_fits(cuts: &[Cut], approval: &security::Approval) -> Result<(), String> {
+    if let Some(given) = &approval.given {
+        return cuts
+            .iter()
+            .try_for_each(|cut| approver_signs(&cut.cfg, &given.by));
+    }
+    match cuts.iter().find(|c| c.cfg.require_approver) {
+        Some(cut) => Err(format!(
+            "release.json sets `require-approver` for {}, so a release needs \
+             `--approved-by LOGIN`",
+            cut.cfg.name
+        )),
+        None => Ok(()),
+    }
+}
+
 /// Cut the release in the prepare's worktree `tree`, detached at `base`:
 /// the plan from main's tree, the release branch (refused if this clone
 /// already has it), with `open_pr` its claim on `origin`, the checks, each
@@ -1123,22 +1142,7 @@ fn cut_in(
         }
         println!("cutting the plan approved, {approved}");
     }
-    match &approval.given {
-        Some(given) => {
-            for cut in &cuts {
-                approver_signs(&cut.cfg, &given.by)?;
-            }
-        }
-        None => {
-            if let Some(cut) = cuts.iter().find(|c| c.cfg.require_approver) {
-                return Err(format!(
-                    "release.json sets `require-approver` for {}, so a release needs \
-                     `--approved-by LOGIN`",
-                    cut.cfg.name
-                ));
-            }
-        }
-    }
+    approval_fits(&cuts, approval)?;
     let tags: Vec<String> = cuts.iter().map(|c| c.cfg.git_tag(&c.release)).collect();
     let branch = format!("release/{}", tags.join("+"));
     unfinished::refuse_existing(root, &branch)?;
