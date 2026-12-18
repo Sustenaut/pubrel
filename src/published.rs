@@ -301,11 +301,11 @@ fn trusted_for(cfg: &Config, cid: &str, at: &Signing) -> Result<Vec<String>, Str
 /// read from its own `key` object, whose identifier is checked like every
 /// other object's.
 ///
-/// A key a rotation retired (see `key_chain`) never counts. `check` and
-/// `tag` verify only the release being cut, which is newer than any
-/// rotation `release.json` already records, so a retired key has no
-/// release here to speak for, and a key dropped from `release.json` after
-/// its succession signs nothing. Nothing the branch under check adds --
+/// A key `release.json` does not trust directly never counts, even when a
+/// key it trusts rotates from it (see `key_chain`). A key still enrolled
+/// counts after its succession, until `release.json` drops it; from then
+/// on it signs nothing, as `check` and `tag` verify only the release being
+/// cut. Nothing the branch under check adds --
 /// such as a copied, later release its successor signed -- changes that.
 /// The chain is still walked, to say so when a retired key is the signer.
 ///

@@ -264,9 +264,10 @@ succession.
 ```
 
 `check` and `tag` accept a release signed by any enrolled key, and never by
-a key one of them rotates from (see above), so dropping a key from `keys`
-after its succession ends its authority over new releases. When the release's security record names who
-approved it (`approved_by`), only the keys enrolled for that login count: a
+a key that is reached only because an enrolled one rotates from it (see
+above). A key still enrolled counts even after its succession, so dropping
+it from `keys` is what ends its authority over new releases. When the
+release's security record names who approved it (`approved_by`), only the keys enrolled for that login count: a
 release signed by one person's key cannot claim another's approval. Once `keys` exists it is the whole trust set: a
 `key` beside it must be one a login enrols, or `release.json` is refused,
 and it keeps only its other jobs (the corpus's author on a laptop). `prepare --approved-by

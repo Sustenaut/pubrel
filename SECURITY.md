@@ -36,12 +36,13 @@ change to `key` or `keys` is a change to `release.json`, reviewed like any
 other. When it enrols `keys`, `prepare --approved-by LOGIN` refuses before
 anything changes unless the corpus's author is a key enrolled for that login.
 
-A key a rotation retired never counts: the newer key's object names it in
-`rotates`, and both keys signed that object for the purpose `rotation`
-(publet spec Section 10.5). `check` and `tag` verify only the release being
-cut, which comes after any rotation `release.json` records, so a retired
-key signs no new release, and removing a key from `keys` after its
-succession ends its authority. Nothing a branch adds to the corpus, such as
+A key counts only while `release.json` trusts it directly. A key reached
+only through a rotation -- the newer key's object names it in `rotates`, and
+both keys signed that object for the purpose `rotation` (publet spec
+Section 10.5) -- never counts. A key still enrolled under `keys` counts even
+after another key rotates from it, as during a succession, until a reviewed
+pull request removes it; from then on it signs no new release, since
+`check` and `tag` verify only the release being cut. Nothing a branch adds to the corpus, such as
 a copied later release, changes this. pubrel follows at most 64 rotations,
 only to name the key that succeeded the signer when it refuses one.
 
