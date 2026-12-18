@@ -55,6 +55,17 @@ Feature: A release carries a signed record of its security checks
     Then it fails
     And stderr mentions "has no valid signature by"
 
+  Scenario: A release cut without its declared checks fails check, though an earlier release passed them
+    Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And it is released again with "fixed" "one"
+    And release.json declares no security checks
+    When a branch records "fixed" "two" and is released
+    And release.json now declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And main gets the same release.json
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "declares security checks, but the release of demo records none"
+
   Scenario: A release cut without its declared checks fails check
     When a branch records "fixed" "an overflow" and is released
     And release.json now declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"

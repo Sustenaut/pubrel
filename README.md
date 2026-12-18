@@ -284,7 +284,8 @@ is refused. A release cut without `--approved-by` names none, and any
 enrolled key counts for it. Set `"require-approver": true` to refuse such a
 release: `prepare` then refuses to cut without `--approved-by`, and `check`
 and `tag` refuse a release whose security claim names no approver. It must
-be `true` or `false`, and it needs `keys`. Set at the top, it applies to
+be `true` or `false` (a misspelt field name is ignored, like any field
+pubrel does not know), and it needs `keys`. Set at the top, it applies to
 every package, and no package may set it `false`. A package may set it
 `true` on its own. It does not stop a cut on a laptop that passes
 `--approved-by` with the login whose key the corpus signs as: nothing asks

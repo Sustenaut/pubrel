@@ -131,8 +131,10 @@ impl Config {
     /// if `packages` is present but is not a non-empty list; if an entry
     /// lacks `name`, `package`, `tag`, `manifest.kind` or `manifest.path`,
     /// or names an unknown manifest kind; if an entry sets `semver-checks`
-    /// without a `cargo-package` manifest; if one sets `require-approver`
-    /// without enrolling `keys`; if a `security` section is
+    /// without a `cargo-package` manifest; if `require-approver`, at the
+    /// top or in an entry, is not `true` or `false`, is `false` in an entry
+    /// under the top's `true`, or is set without enrolling `keys`; if a
+    /// `security` section is
     /// malformed (see [`crate::security::Declared::from_json`]); or if two
     /// packages share a name or a tag prefix.
     pub fn read_all(root: &Path) -> Result<Vec<Self>, String> {

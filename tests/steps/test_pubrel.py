@@ -212,6 +212,16 @@ def require_approver_value(pkg, value: str):
     pkg.git("push", "-q", "origin", "main")
 
 
+@given("release.json declares no security checks")
+def no_checks(pkg):
+    path = pkg.root / "release.json"
+    config = json.loads(path.read_text())
+    config.pop("security", None)
+    path.write_text(json.dumps(config, indent=2))
+    pkg.commit("declare no security checks")
+    pkg.git("push", "-q", "origin", "main")
+
+
 @when("main gets the same release.json")
 def same_release_json_on_main(pkg):
     """Commit the release.json checked out to main too, and push it: the

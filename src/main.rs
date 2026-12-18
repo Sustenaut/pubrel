@@ -605,6 +605,19 @@ fn record_parts(cfg: &Config, lock: Option<&str>) -> Vec<&'static str> {
     parts
 }
 
+/// The claim the lock records as `cfg`'s `part` of the release it
+/// publishes. A security claim must be that release's own: the lock keeps
+/// an earlier release's after a release cut without one, and that claim
+/// says nothing of this release.
+fn part_cid(cfg: &Config, lock: Option<&str>, part: &str) -> Result<String, String> {
+    if part == "security" {
+        record::current_security(cfg, lock)
+    } else {
+        record::locked(lock, &format!("{}#{part}", cfg.package))
+    }
+    .ok_or_else(|| missing_part(cfg, part))
+}
+
 fn missing_part(cfg: &Config, part: &str) -> String {
     if part == "security" {
         format!(
@@ -649,8 +662,7 @@ fn check_release(cfg: &Config, base: &str) -> Result<Option<Version>, String> {
         approved_by: approver.as_deref(),
     };
     for part in record_parts(cfg, now_lock.as_deref()) {
-        let cid = record::locked(now_lock.as_deref(), &format!("{}#{part}", cfg.package))
-            .ok_or_else(|| missing_part(cfg, part))?;
+        let cid = part_cid(cfg, now_lock.as_deref(), part)?;
         published::require_signed(cfg, &cid, &signing)?;
     }
     // The release's own records name the commit it was cut from; any other
@@ -1379,7 +1391,7 @@ fn exported_cleanly(cfg: &Config, head: &str) -> Result<(), String> {
     let mut own = Vec::new();
     for part in record_parts(cfg, lock.as_deref()) {
         let slug = format!("{}#{part}", cfg.package);
-        let cid = record::locked(lock.as_deref(), &slug).ok_or_else(|| missing_part(cfg, part))?;
+        let cid = part_cid(cfg, lock.as_deref(), part)?;
         own.push(cid.clone());
         if !published::held(cfg, &cid) {
             return Err(format!(
@@ -1577,8 +1589,7 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
         approved_by: approver.as_deref(),
     };
     for part in record_parts(cfg, lock.as_deref()) {
-        let cid = record::locked(lock.as_deref(), &format!("{}#{part}", cfg.package))
-            .ok_or_else(|| missing_part(cfg, part))?;
+        let cid = part_cid(cfg, lock.as_deref(), part)?;
         published::require_signed(cfg, &cid, &signing)?;
     }
     let annotation = format!(

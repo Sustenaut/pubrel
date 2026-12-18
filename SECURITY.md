@@ -55,9 +55,10 @@ key enrolled for that login, and refuse a claim that names more than one.
 A release cut on a laptop records no approver, and any enrolled key counts
 for it, unless `release.json` sets `"require-approver": true`: then
 `prepare`, `check` and `tag` refuse a release that names no approver. The
-setting must be `true` or `false`; anything else is refused, as is a
-package's `false` under the top's `true`, so it cannot be turned off by a
-typo or for one package. The claim that names the approver is
+setting must be `true` or `false`, and anything else is refused. A package
+may not set it `false` under the top's `true`. A misspelt field name is not
+caught: pubrel ignores fields of `release.json` it does not know, so review
+a change to `release.json` as code. The claim that names the approver is
 signature-checked like the identity and release claims.
 
 `pubrel prepare` runs the commands that `release.json`'s `security` section
