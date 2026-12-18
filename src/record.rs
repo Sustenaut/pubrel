@@ -61,6 +61,12 @@ pub struct Config {
     pub security: crate::security::Declared,
     /// Whether the crate's public API is checked against its last release.
     pub semver_checks: bool,
+    /// Whether every release must record who approved it
+    /// (`"require-approver": true`): `prepare` refuses to cut one without
+    /// `--approved-by`, and `check` and `tag` refuse one whose security
+    /// claim names no approver. Needs `keys`, which says whose keys an
+    /// approver signs with.
+    pub require_approver: bool,
     /// Files served from the git tag through jsDelivr, relative to the
     /// root: `tag` warms them at the new tag and purges the version ranges
     /// that resolve to it. Empty for a package not served that way.
@@ -76,7 +82,8 @@ impl Config {
     /// if `packages` is present but is not a non-empty list; if an entry
     /// lacks `name`, `package`, `tag`, `manifest.kind` or `manifest.path`,
     /// or names an unknown manifest kind; if an entry sets `semver-checks`
-    /// without a `cargo-package` manifest; if a `security` section is
+    /// without a `cargo-package` manifest; if one sets `require-approver`
+    /// without enrolling `keys`; if a `security` section is
     /// malformed (see [`crate::security::Declared::from_json`]); or if two
     /// packages share a name or a tag prefix.
     pub fn read_all(root: &Path) -> Result<Vec<Self>, String> {
@@ -180,6 +187,18 @@ impl Config {
                  cargo-package manifest"
             ));
         }
+        let require_approver = json
+            .get("require-approver")
+            .or_else(|| top.get("require-approver"))
+            .and_then(Value::as_bool)
+            == Some(true);
+        let keys = enrolled(json.get("keys").or_else(|| top.get("keys")), shared("key"))?;
+        if require_approver && keys.is_empty() {
+            return Err(format!(
+                "{name}: `require-approver` binds a release to its approver's keys, so it \
+                 needs `keys`, the keys enrolled by GitHub login"
+            ));
+        }
         let jsdelivr = match json.get("jsdelivr") {
             None => Vec::new(),
             Some(j) => j
@@ -221,12 +240,13 @@ impl Config {
             command,
             install: text("install"),
             key: shared("key"),
-            keys: enrolled(json.get("keys").or_else(|| top.get("keys")), shared("key"))?,
+            keys,
             changelog,
             security: crate::security::Declared::from_json(
                 json.get("security").or_else(|| top.get("security")),
             )?,
             semver_checks,
+            require_approver,
             jsdelivr,
         })
     }
@@ -814,13 +834,37 @@ pub fn releases(cfg: &Config) -> Vec<Release> {
 /// security claim, which a release cut in CI carries and one cut on a
 /// laptop does not. `None` if there is no such claim or row.
 #[must_use]
-pub fn approved_by(cfg: &Config, lock_text: Option<&str>) -> Option<String> {
-    let cid = locked(lock_text, &format!("{}#security", cfg.package))?;
-    let object = read_object(cfg, &cid).ok()?;
-    security_rows(&object)
-        .into_iter()
-        .find(|r| r.kind == "approval" && r.name == "approved_by")
-        .map(|r| r.result)
+///
+/// # Errors
+///
+/// Returns a message if the claim names more than one approver: a release
+/// is approved by one person, whose keys must have signed it.
+pub fn approved_by(cfg: &Config, lock_text: Option<&str>) -> Result<Option<String>, String> {
+    let Some(cid) = locked(lock_text, &format!("{}#security", cfg.package)) else {
+        return Ok(None);
+    };
+    let Ok(object) = read_object(cfg, &cid) else {
+        return Ok(None);
+    };
+    approver_in(&cid, &security_rows(&object))
+}
+
+/// The one `approved_by` row among a security claim's `rows`, if any.
+fn approver_in(cid: &str, rows: &[crate::security::Row]) -> Result<Option<String>, String> {
+    let named: Vec<&str> = rows
+        .iter()
+        .filter(|r| r.kind == "approval" && r.name == "approved_by")
+        .map(|r| r.result.as_str())
+        .collect();
+    match named.as_slice() {
+        [] => Ok(None),
+        [one] => Ok(Some((*one).to_owned())),
+        several => Err(format!(
+            "{cid} names {} approvers ({}); a release records one `approved_by`",
+            several.len(),
+            several.join(", ")
+        )),
+    }
 }
 
 /// A security claim's rows: kind, name, command, tool, result.
@@ -1213,5 +1257,50 @@ mod tests {
         let cfg = with_keys(r#", "key": "pub:sha2-256:b""#).unwrap().remove(0);
         assert_eq!(cfg.trusted_keys(), ["pub:sha2-256:b"]);
         assert!(with_keys("").unwrap()[0].trusted_keys().is_empty());
+    }
+
+    // covers: record::Config::parse_all
+    // `require-approver` is off unless set, and needs `keys` when it is.
+    #[test]
+    fn require_approver_needs_enrolled_keys() {
+        assert!(!with_keys("").unwrap()[0].require_approver);
+        let on =
+            with_keys(r#", "require-approver": true, "keys": {"octo-cat": ["pub:sha2-256:a"]}"#)
+                .unwrap()
+                .remove(0);
+        assert!(on.require_approver);
+        let refused = with_keys(r#", "require-approver": true, "key": "pub:sha2-256:a""#)
+            .err()
+            .unwrap();
+        assert!(refused.contains("so it needs `keys`"), "{refused}");
+    }
+
+    // covers: record::approver_in
+    // A security claim names no approver, one, or -- refused -- several.
+    #[test]
+    fn a_release_records_at_most_one_approver() {
+        let row = |kind: &str, name: &str, result: &str| crate::security::Row {
+            kind: kind.to_owned(),
+            name: name.to_owned(),
+            command: String::new(),
+            tool: String::new(),
+            result: result.to_owned(),
+        };
+        let fact = row("fact", "approved_by", "mona");
+        let a = row("approval", "approved_by", "octo-cat");
+        let b = row("approval", "approved_by", "mona");
+        let url = row("approval", "approval", "https://x/1");
+        assert_eq!(approver_in("c", &[fact.clone(), url.clone()]), Ok(None));
+        assert_eq!(
+            approver_in("c", &[fact, a.clone(), url]),
+            Ok(Some("octo-cat".to_owned()))
+        );
+        let two = approver_in("c", &[a.clone(), b]).unwrap_err();
+        assert!(
+            two.contains("c names 2 approvers (octo-cat, mona)"),
+            "{two}"
+        );
+        // The same login twice is still two rows, and refused.
+        assert!(approver_in("c", &[a.clone(), a]).is_err());
     }
 }

@@ -183,6 +183,24 @@ def re_enrol_key(pkg, login: str):
     pkg.commit(f"enrol the keys for {login} instead")
 
 
+@given("release.json requires an approver")
+def require_approver_on_main(pkg):
+    """Set `require-approver` in release.json, on main."""
+    require_approver(pkg)
+    pkg.git("push", "-q", "origin", "main")
+
+
+@when("release.json requires an approver")
+def require_approver(pkg):
+    """Set `require-approver` in release.json, on the branch checked out:
+    after a prepare, the branch it cut."""
+    path = pkg.root / "release.json"
+    config = json.loads(path.read_text())
+    config["require-approver"] = True
+    path.write_text(json.dumps(config, indent=2))
+    pkg.commit("require an approver")
+
+
 @then("it prints the key release.json enrolled")
 def prints_enrolled(pkg, pubtest_ctx):
     assert pubtest_ctx.outcome.stdout.strip() == pkg.enrolled, pubtest_ctx.outcome.stdout

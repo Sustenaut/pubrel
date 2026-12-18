@@ -124,6 +124,34 @@ Feature: A release carries a signed record of its security checks
     And the manifest states "0.1.0"
     And origin has no branch "release/v0.1.1"
 
+  Scenario: With require-approver, a release without an approver is not cut
+    Given release.json enrols its key for "octo-cat"
+    And release.json requires an approver
+    And the unreleased changes "fixed" pushed to main
+    When I run "pubrel prepare"
+    Then it fails
+    And stderr mentions "so a release needs `--approved-by LOGIN`"
+    And the manifest states "0.1.0"
+    And origin has no branch "release/v0.1.1"
+
+  Scenario: With require-approver, a release that records no approver fails check
+    Given release.json enrols its key for "octo-cat"
+    And the unreleased changes "fixed" pushed to main
+    When I run "pubrel prepare"
+    And release.json requires an approver
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "records no approver; cut it with `pubrel prepare --approved-by LOGIN`"
+
+  Scenario: With require-approver, an approved release passes check
+    Given release.json enrols its key for "octo-cat"
+    And release.json requires an approver
+    And the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
+    When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
+    And I run "pubrel check origin/main"
+    Then it succeeds
+
   Scenario: A release cut on a laptop records no approval
     Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
     And the unreleased changes "fixed" pushed to main
