@@ -800,6 +800,22 @@ pub struct Release {
     pub security: Vec<crate::security::Row>,
 }
 
+/// A `release` claim's changes, as (category, change) pairs.
+fn change_rows(object: &Value) -> Vec<(String, String)> {
+    object
+        .pointer("/body/data/rows")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|r| {
+            Some((
+                r.get(0)?.as_str()?.to_owned(),
+                r.get(1)?.as_str()?.to_owned(),
+            ))
+        })
+        .collect()
+}
+
 /// The `from` and `to` of a `supersedes` relation, if `object` is one.
 fn superseded(object: &Value) -> Option<(String, String)> {
     if object.get("type").and_then(Value::as_str) != Some("claim.relation")
@@ -819,9 +835,12 @@ fn superseded(object: &Value) -> Option<(String, String)> {
 /// The `release` claims of the package's lineage: the one the corpus lock
 /// records and each it supersedes, back to the first. `None` if the lock
 /// records no `release` claim.
-fn lineage(cfg: &Config, supersedes: &HashMap<String, String>) -> Option<HashSet<String>> {
-    let lock = std::fs::read_to_string(cfg.root.join(cfg.lock_rel())).ok();
-    let current = locked(lock.as_deref(), &format!("{}#release", cfg.package))?;
+fn lineage(
+    cfg: &Config,
+    lock: Option<&str>,
+    supersedes: &HashMap<String, String>,
+) -> Option<HashSet<String>> {
+    let current = locked(lock, &format!("{}#release", cfg.package))?;
     let mut lineage = HashSet::new();
     let mut at = Some(current);
     while let Some(cid) = at.filter(|c| lineage.insert(c.clone())) {
@@ -855,12 +874,15 @@ fn depends(object: &Value) -> Vec<String> {
 /// passed and depends on that release's identity. A corpus may also hold
 /// another attempt's security claim for the same version, which depends on
 /// that attempt's identity, so it never stands in for this release's. Two
-/// claims for one identity are refused: which one the release carries
-/// cannot be told from the corpus.
+/// claims for one identity are refused, unless one of them is `locked`,
+/// the security claim the corpus lock records: a release cut again on the
+/// same day from the same commit after a refused attempt has the same
+/// identity, and the lock names the one this release carries.
 fn security_of<'a>(
     identity: Option<&str>,
     version: &Version,
     claims: &'a [SecurityClaim],
+    locked: Option<&str>,
 ) -> Result<Option<&'a SecurityClaim>, String> {
     let Some(identity) = identity else {
         return Ok(None);
@@ -872,6 +894,10 @@ fn security_of<'a>(
     match found.as_slice() {
         [] => Ok(None),
         [one] => Ok(Some(*one)),
+        several if locked.is_some_and(|l| several.iter().any(|c| c.cid == l)) => Ok(several
+            .iter()
+            .copied()
+            .find(|c| Some(c.cid.as_str()) == locked)),
         several => Err(format!(
             "the release {version} has {} security records ({}); a release records one",
             several.len(),
@@ -957,18 +983,7 @@ pub fn releases(cfg: &Config) -> Result<Vec<Release>, String> {
         let Ok(version) = version::parse(v) else {
             continue;
         };
-        let rows = object
-            .pointer("/body/data/rows")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|r| {
-                Some((
-                    r.get(0)?.as_str()?.to_owned(),
-                    r.get(1)?.as_str()?.to_owned(),
-                ))
-            })
-            .collect();
+        let rows = change_rows(&object);
         identities.push(depends(&object).into_iter().next());
         out.push(Release {
             version,
@@ -981,12 +996,19 @@ pub fn releases(cfg: &Config) -> Result<Vec<Release>, String> {
         });
     }
     let mut found: Vec<(Release, Option<String>)> = out.into_iter().zip(identities).collect();
-    if let Some(lineage) = lineage(cfg, &supersedes) {
+    let lock = std::fs::read_to_string(cfg.root.join(cfg.lock_rel())).ok();
+    let locked_security = locked(lock.as_deref(), &format!("{}#security", cfg.package));
+    if let Some(lineage) = lineage(cfg, lock.as_deref(), &supersedes) {
         found.retain(|(release, _)| lineage.contains(&release.cid));
     }
     let mut out = Vec::with_capacity(found.len());
     for (mut release, identity) in found {
-        if let Some(claim) = security_of(identity.as_deref(), &release.version, &security)? {
+        if let Some(claim) = security_of(
+            identity.as_deref(),
+            &release.version,
+            &security,
+            locked_security.as_deref(),
+        )? {
             release.security.clone_from(&claim.rows);
         }
         if let Some((_, text)) = summaries.iter().find(|(v, _)| *v == release.version) {
@@ -1245,11 +1267,13 @@ mod tests {
         let other_attempt = claim("pub:other", "0.2.0", "pub:id-of-another-attempt");
         let older = claim("pub:older", "0.1.0", "pub:id");
         let claims = [other_attempt, ours, older];
-        let found = security_of(Some("pub:id"), &v, &claims).unwrap().unwrap();
+        let found = security_of(Some("pub:id"), &v, &claims, None)
+            .unwrap()
+            .unwrap();
         assert_eq!(found.cid, "pub:ours");
-        assert!(security_of(None, &v, &claims).unwrap().is_none());
+        assert!(security_of(None, &v, &claims, None).unwrap().is_none());
         assert!(
-            security_of(Some("pub:none"), &v, &claims)
+            security_of(Some("pub:none"), &v, &claims, None)
                 .unwrap()
                 .is_none()
         );
@@ -1257,11 +1281,16 @@ mod tests {
             claim("pub:a", "0.2.0", "pub:id"),
             claim("pub:b", "0.2.0", "pub:id"),
         ];
-        let refused = security_of(Some("pub:id"), &v, &twice).err().unwrap();
+        let refused = security_of(Some("pub:id"), &v, &twice, None).err().unwrap();
         assert!(
             refused.contains("has 2 security records (pub:a, pub:b)"),
             "{refused}"
         );
+        let locked = security_of(Some("pub:id"), &v, &twice, Some("pub:b"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(locked.cid, "pub:b");
+        assert!(security_of(Some("pub:id"), &v, &twice, Some("pub:c")).is_err());
     }
 
     // covers: require_pub
