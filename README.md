@@ -253,9 +253,11 @@ that succeeded it. Releases already published are not checked again.
 the `release.json` main has then. So merge a change that removes or rotates
 a key only when no merged release is still waiting for its tag; otherwise
 `tag` refuses that release, as one signed by a key `release.json` no longer
-trusts. To recover, either put the key back by pull request, let `tag`
-run, and remove it again, or leave that version untagged and cut the next
-release with a key `release.json` trusts.
+trusts. To recover, put the key back by pull request, let `tag` run, and
+remove it again. A package without `semver-checks` may instead leave that
+version untagged and cut the next release with a key `release.json`
+trusts. A package with `semver-checks` cannot: its next release's API is
+checked against the last release's tag, so it needs the first way.
 
 ### Keys enrolled by login
 
@@ -278,8 +280,11 @@ it from `keys` is what ends its authority over new releases. When the
 release's security record names who approved it (`approved_by`), only the
 keys enrolled for that login count: a release signed by one person's key
 cannot claim another's approval. A record that names more than one approver
-is refused. A release cut on a laptop names none, and any enrolled key counts
-for it; set `"require-approver": true` to refuse that too. Then `prepare`
+is refused. A release cut without `--approved-by` names none, and any
+enrolled key counts for it. Set `"require-approver": true` to refuse such a
+release. That does not stop a cut on a laptop that passes `--approved-by`
+with the login whose key the corpus signs as: nothing asks GitHub whether
+that approval happened. Then `prepare`
 refuses to cut a release without `--approved-by`, and `check` and `tag`
 refuse a release whose security record names no approver. It needs `keys`,
 and is shared at the top like them, or set per package. Once `keys` exists it is the whole trust set: a
