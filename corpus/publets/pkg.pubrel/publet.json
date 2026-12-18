@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.9.5 is released as v0.9.5 from commit 16dcdb21a9663768c2f0162098b1e45b25d10033.",
+      "content": "pubrel 0.9.6 is released as v0.9.6 from commit 8c2af46b211d97f3aa1da813dd4ccaa26189bb71.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.9.5",
+            "0.9.6",
             "pubrel --version",
-            "pubrel 0.9.5",
-            "v0.9.5",
-            "16dcdb21a9663768c2f0162098b1e45b25d10033"
+            "pubrel 0.9.6",
+            "v0.9.6",
+            "8c2af46b211d97f3aa1da813dd4ccaa26189bb71"
           ]
         ]
       },
-      "scope": "the published release v0.9.5 of pubrel",
+      "scope": "the published release v0.9.6 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "16dcdb21a9663768c2f0162098b1e45b25d10033"
+          "revision": "8c2af46b211d97f3aa1da813dd4ccaa26189bb71"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.9.5 was released on 2026-12-17 from commit 16dcdb21a9663768c2f0162098b1e45b25d10033 with these changes.",
+      "content": "pubrel 0.9.6 was released on 2026-12-18 from commit 8c2af46b211d97f3aa1da813dd4ccaa26189bb71 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,41 +57,29 @@
         ],
         "rows": [
           [
-            "added",
-            "A package's release key may be ML-DSA-87 (mldsa87), and records named by sha2-384 identifiers are read: pubrel moves to publet-core 0.3. Releases signed with the legacy Ed25519 key still verify, also after a key succession to an ML-DSA-87 key"
+            "fixed",
+            "check and tag no longer accept a signature by a key a rotation retired, and, once release.json enrols keys, accept only the approver's keys on a release that names its approver"
           ],
           [
             "fixed",
-            "The README's related-crates row, SECURITY.md and the published module's docs say pubrel verifies ML-DSA-87 and legacy Ed25519 signatures, not Ed25519 alone"
-          ],
-          [
-            "fixed",
-            "SECURITY.md says pubsign is trusted as the project's own crate, and aws-lc-rs and aws-lc-sys through their publisher on the project's decision"
-          ],
-          [
-            "added",
-            "release.json enrols release keys by GitHub login under `keys`: check and tag accept a release signed by any of them, prepare --approved-by refuses when the corpus does not sign as a key enrolled for the approver, and `pubrel signer LOGIN` prints the login's one ML-DSA-87 key"
-          ],
-          [
-            "fixed",
-            "README and SECURITY.md say which keys a release must be signed by once release.json enrols keys by login"
+            "A release signed only by a retired key is refused with a message naming the key that succeeded it"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.5 of pubrel",
+      "scope": "the published release v0.9.6 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "16dcdb21a9663768c2f0162098b1e45b25d10033"
+          "revision": "8c2af46b211d97f3aa1da813dd4ccaa26189bb71"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.9.5 passed these security checks before release on 2026-12-17.",
+      "content": "pubrel 0.9.6 passed these security checks before release on 2026-12-18.",
       "data": {
         "columns": [
           {
@@ -129,22 +117,22 @@
             "check",
             "supply-chain report current",
             ".venv/bin/pubrules supply-chain --check pubrel",
-            "pubrules 0.61.0",
+            "pubrules 0.64.1",
             "SUPPLY-CHAIN.md current for pubrel"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.61.0",
-            "audit/pubrel-0.9.5.md: pubrel 0.9.5 audited on 2026-12-16 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.64.1",
+            "audit/pubrel-0.9.6.md: pubrel 0.9.6 audited on 2026-12-18 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "34c4348eb368207fb6b5322181ae126a39881ce6 (2026-12-16)"
+            "79da0be5562ad9d0ef2455b2ec0144c376375db4 (2026-12-17)"
           ],
           [
             "fact",
@@ -158,16 +146,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.5 of pubrel",
+      "scope": "the published release v0.9.6 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "16dcdb21a9663768c2f0162098b1e45b25d10033"
+          "revision": "8c2af46b211d97f3aa1da813dd4ccaa26189bb71"
         }
       ]
     }
   },
-  "created": "2026-12-17T00:00:00Z",
+  "created": "2026-12-18T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
