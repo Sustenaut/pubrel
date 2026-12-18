@@ -23,7 +23,7 @@ jobs:
   # each event, each pubrules' own reusable workflow at the same commit,
   # and `passed` (ci / passed), the check a ruleset requires.
   ci:
-    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@439a40d45591e0bd0c599b2d6efcdb6cb2537636 # v0.64.1
+    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@1a1ef9110a1f820422c592dd919670406deb8fd8 # v0.64.2
     with:
       plan: |
         {
@@ -116,3 +116,15 @@ jobs:
     secrets: { RELEASE_APP_CLIENT_ID: '${{ secrets.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID }}', RELEASE_APP_KEY: '${{ secrets.RELEASE_APP_KEY }}' }
     permissions:
       contents: write
+
+  # A merged pull request labelled release-<package>: its release, checked, and cut by
+  # the convergence engine once a member of package-release-squad approves it.
+  # Pinned by tag, which the engine checks (src/pubrules/ci.py, LABEL_RELEASE).
+  label-release:
+    needs: [ci, release]
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.release.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    uses: Sustenaut/pubrules/.github/workflows/release.yml@v0.64.2
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
