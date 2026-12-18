@@ -22,7 +22,7 @@ What changed since `v0.9.5`, in `src/`:
 - **Retired keys.** `b3cd337` takes out #148's version-ordered trust in retired keys (`before_succession`, `Signing.version`). In `require_signed`, a signature counts only from a key that `trusted_for` returns. A key reached only through a rotation never counts, and the chain is walked only to name the signer's successor in the refusal.
 - **Callers.** `check_release` and `tag_one` in `main.rs` pass the approver.
 
-The one unreleased row is `fixed`, so 0.9.6 is the right version before 1.0.
+The two unreleased rows are `fixed`, so 0.9.6 is the right version before 1.0.
 
 ## Blocks a release
 
