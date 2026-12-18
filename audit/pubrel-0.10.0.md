@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: ee072d91868c79093e4794db5e7c5af2b0a428d6
+commit: 165a670d954b7328dc787ac93c999948c3cd5bac
 last-release: v0.9.7
 ---
 
@@ -427,10 +427,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "ee072d91868c79093e4794db5e7c5af2b0a428d6",
+ "commit": "165a670d954b7328dc787ac93c999948c3cd5bac",
  "files": {
   "each:docs": {
-   "README.md": "16d649608b28e281095db7fb2dfb959dbf76e46525d992778e105cbe3bb5be75",
+   "README.md": "f0a67b90c32d260cf3632be0a486a11618745ce84ae624e83654b6e74be1dc63",
    "SECURITY.md": "e79d766afa20434f122950391fc5aa7c1d790dacc1e7713bd4db19e14b716603"
   },
   "each:features": {
@@ -440,7 +440,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "tests/features/check.feature": "b776774f8424cef74337eebdfe52425d6003311de81d1474e125f0a8eb917d62",
    "tests/features/cli.feature": "15a3dea3071c0ecb40beb53240b2cf42fe6a2d150529edd3bfbe74139deac710",
    "tests/features/fragments.feature": "e091eff2955339aadfdf88710766c36d737b74cf5cd5a20c4df331d79788a6a9",
-   "tests/features/multi.feature": "c46112e3e05db41ce3d44aaaedceca7272bc91679ef656639567d7a01fd42892",
+   "tests/features/multi.feature": "444e134203523259b3bb258a129919872f4cf906cccf4c27775939e169751865",
    "tests/features/next.feature": "4e33c805057a741a7b44978095bc4831032a2c72f7008865fd1f97e65975cdc9",
    "tests/features/prepare.feature": "30d151bfc56d71314f3241602e358d7cdbc2e54544f2bf9c2757d1345e285457",
    "tests/features/publish.feature": "7b5a052cfb495fc5e1fdf31303d8531d17079a2f11a08de18d619b00da3241ef",
@@ -455,14 +455,14 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "each:sources": {
    "src/api.rs": "174d716591dd0e5decb619949578d88289dd413df5e2dfd78bceeeab33d375dd",
    "src/jsdelivr.rs": "36d518694f0128c76a894da4bca5a873a2fff39d340557f35b18958726bbb0eb",
-   "src/main.rs": "ff2e4d4ad1120960a1cdc25ea0e3bdda044f92fc42abfe66f8d3c631185980b4",
+   "src/main.rs": "dfdd358aa05f40fddf577cd1e003670ae827a58d5377ff4d36a4342efdb538ba",
    "src/manifest.rs": "ccdd7e2353b20c0607fb4acd5efee7048fd77aa783e3c8bfa15b194e5ee0d87a",
    "src/order.rs": "c1637b740efca8f6632769546fcdf80b4e6195f7c4fa872d0b879531357c38e8",
    "src/published.rs": "cd3e187283f3e62fe9428ce658911c1c0f553af81c452620049efe618d1619f4",
    "src/ready.rs": "f3fcc3ff6b0ac05d8d7d1037de31d128f212eb7c4cadd7f5fea8e4eb3fac9395",
-   "src/record.rs": "dd62d9219a578141d24cfa5ca8cb19f9770de80cdb64538bb1345a060389906b",
+   "src/record.rs": "d99df31f0b1a5eac9d34069ba204b17660da0cf1bc61aac117043362e2452f73",
    "src/security.rs": "cba660b035c439d5550c81aa8d3ad198db4665a6459eed64ca0d8c237b04cc48",
-   "src/unfinished.rs": "cd1e4cff485b0c5144a05f798ec72b2508d85ea7a8963735ed19a343beb6df8f",
+   "src/unfinished.rs": "065a2c8ddfc05bcb20704ea32493ac98760e37951ae48e105b06f2e939e65776",
    "src/version.rs": "86ab6689c0701ce13cf7238cda1d6853c97f84a64898ff2d50411cea7043ec0d",
    "src/withdraw.rs": "50eeda1794c5880c37be3ac58f6d8031fd93c95803bcd884208222c8dc1842af"
   }
@@ -484,7 +484,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "de602b621975225ce108f16075ceaba8cefc28f08125acdc115e36aa3479ebbb",
-    "tests": "9bcdee072b390ae459ed3a640a5fd49540fff51abcf2e4a8e91bd0ff3fbc4be3"
+    "tests": "993e855b485dfad56b1bf3622bb897df7cf732c9b49e9216ec80f2782d8fbf2e"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -497,7 +497,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "16d649608b28e281095db7fb2dfb959dbf76e46525d992778e105cbe3bb5be75"
+    "readme": "f0a67b90c32d260cf3632be0a486a11618745ce84ae624e83654b6e74be1dc63"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
