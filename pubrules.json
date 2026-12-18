@@ -11,7 +11,8 @@
   "ci": {
     "cron": "41 3 * * *",
     "release": {
-      "uses": "local"
+      "uses": "local",
+      "label": true
     },
     "tools": [
       {
