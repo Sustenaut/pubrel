@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "check and tag no longer accept a signature by a key a rotation retired, and, once release.json enrols keys, accept only the approver's keys on a release that names its approver"
-}

@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "A release signed only by a retired key is refused with a message naming the key that succeeded it"
-}
