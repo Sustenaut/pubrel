@@ -114,6 +114,8 @@ tag) runs `pubrel ready` and comments the plan on the pull request. It
 holds no secret. Once a member of package-release-squad approves the
 `release-pubrel` environment, the convergence engine checks the approver
 and cuts the release in a Job of its own, signed with that approver's key.
+A labelled pull request that records no change gets a comment saying there
+is nothing to release, and no approval is asked for.
 Either way, `check` and `tag` verify the release as above.
 
 **In the package:** [`SUPPLY-CHAIN.md`](SUPPLY-CHAIN.md) lists every crate
