@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "release.json may set require-approver: prepare, check and tag then refuse a release that records no approver"
-}

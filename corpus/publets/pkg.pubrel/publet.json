@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.9.6 is released as v0.9.6 from commit 8c2af46b211d97f3aa1da813dd4ccaa26189bb71.",
+      "content": "pubrel 0.9.7 is released as v0.9.7 from commit 85c205ea663bfb657ca7d20425f6c26db65db0ff.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.9.6",
+            "0.9.7",
             "pubrel --version",
-            "pubrel 0.9.6",
-            "v0.9.6",
-            "8c2af46b211d97f3aa1da813dd4ccaa26189bb71"
+            "pubrel 0.9.7",
+            "v0.9.7",
+            "85c205ea663bfb657ca7d20425f6c26db65db0ff"
           ]
         ]
       },
-      "scope": "the published release v0.9.6 of pubrel",
+      "scope": "the published release v0.9.7 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "8c2af46b211d97f3aa1da813dd4ccaa26189bb71"
+          "revision": "85c205ea663bfb657ca7d20425f6c26db65db0ff"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.9.6 was released on 2026-12-18 from commit 8c2af46b211d97f3aa1da813dd4ccaa26189bb71 with these changes.",
+      "content": "pubrel 0.9.7 was released on 2026-12-18 from commit 85c205ea663bfb657ca7d20425f6c26db65db0ff with these changes.",
       "data": {
         "columns": [
           {
@@ -58,28 +58,28 @@
         "rows": [
           [
             "fixed",
-            "check and tag no longer accept a signature by a key a rotation retired, and, once release.json enrols keys, accept only the approver's keys on a release that names its approver"
+            "check and tag refuse a release whose security record names more than one approver"
           ],
           [
-            "fixed",
-            "A release signed only by a retired key is refused with a message naming the key that succeeded it"
+            "added",
+            "release.json may set require-approver: prepare, check and tag then refuse a release that records no approver"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.6 of pubrel",
+      "scope": "the published release v0.9.7 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "8c2af46b211d97f3aa1da813dd4ccaa26189bb71"
+          "revision": "85c205ea663bfb657ca7d20425f6c26db65db0ff"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.9.6 passed these security checks before release on 2026-12-18.",
+      "content": "pubrel 0.9.7 passed these security checks before release on 2026-12-18.",
       "data": {
         "columns": [
           {
@@ -125,14 +125,14 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.64.1",
-            "audit/pubrel-0.9.6.md: pubrel 0.9.6 audited on 2026-12-18 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "audit/pubrel-0.9.7.md: pubrel 0.9.7 audited on 2026-12-18 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "79da0be5562ad9d0ef2455b2ec0144c376375db4 (2026-12-17)"
+            "d1dd20eee77ca1ca60ed63d7bc9c0d1db691e284 (2026-12-18)"
           ],
           [
             "fact",
@@ -146,11 +146,11 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.6 of pubrel",
+      "scope": "the published release v0.9.7 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "8c2af46b211d97f3aa1da813dd4ccaa26189bb71"
+          "revision": "85c205ea663bfb657ca7d20425f6c26db65db0ff"
         }
       ]
     }
