@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: e25a1dfa077f5115697b46ad6991d7c8c1f55a3f
+commit: ee072d91868c79093e4794db5e7c5af2b0a428d6
 last-release: v0.9.7
 ---
 
@@ -138,6 +138,10 @@ I looked for ways around the new logic:
 - Every place that verifies a release's parts takes the security part through `part_cid`: `check_release` (`src/main.rs:665`), `exported_cleanly` (`:1394`) and `tag_one` (`:1592`). Those are the only callers of `record_parts` and of `published::require_signed`. `publish` verifies no signatures, which finding 13 is about.
 - `record_parts` asks for `security` when checks are declared or a current claim exists. `part_cid` then finds the current claim or refuses with `missing_part`'s "declares security checks, but the release of … records none". So the two agree.
 - A claim worded otherwise, an earlier release's claim kept in the lock, or one that names another version is not current to `current_security`. `check` then refuses the release when it declares checks. When it declares none, `approved_by` reads no approver, so such a claim cannot narrow or widen whose keys count, and `require-approver` refuses the release.
+
+**Judged again after `e25a1df`, for pubrel#157** (`f910949`, "Release from a label"), which changed `.github/workflows/ci.yml`:
+- The `rust-ci.yml` pin moves from pubrules v0.64.1 to v0.64.2. `rust-ci.yml` itself is unchanged between those tags, so every check `SECURITY.md` says CI runs, and on which events, still holds.
+- A new `label-release` job calls pubrules' `release.yml@v0.64.2` on a push to `main` after `ci` and `release` pass, with `contents: read`, `id-token: write` and `pull-requests: write`. That is a second way to cut a release, which `SECURITY.md` did not name. Its statements stay true: releases are still cut only from `main`, and `check` and `tag` verify a release however it was cut. `SECURITY.md` now has a "How a release is cut" paragraph that names both ways, as `release.yml`'s own header describes the label route: `pubrel ready` and a plan comment with no secret, approval by package-release-squad in the `release-pubrel` environment, and a cut by the convergence engine signed with the approver's key. Verdict unchanged.
 
 The machine matched 12 checks, all run from `.github/workflows/ci.yml`. The fuzz paragraph still says the package publet's objects are not fuzzed (finding 2). The document still lacks `pubrel publish` (finding 13).
 
@@ -353,11 +357,11 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "e25a1dfa077f5115697b46ad6991d7c8c1f55a3f",
+ "commit": "ee072d91868c79093e4794db5e7c5af2b0a428d6",
  "files": {
   "each:docs": {
    "README.md": "16d649608b28e281095db7fb2dfb959dbf76e46525d992778e105cbe3bb5be75",
-   "SECURITY.md": "182ba8d91452a68b43045fac3ca6c9659311f84e2ecfceb2fe6ba06344b503aa"
+   "SECURITY.md": "e79d766afa20434f122950391fc5aa7c1d790dacc1e7713bd4db19e14b716603"
   },
   "each:features": {
    "tests/features/add.feature": "44bc893469dc0fc6d758163423e8e8a7b503d21389c990a73bcb3e35b40efe23",
@@ -432,8 +436,8 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "parts": {
     "manifest:dependencies": "dfc2bb4deaee4352d581edae7c72d6462cd8a5d4d171c98eaec6c7af67c0022a",
     "release-json:security": "f07cd03df12c887532c69b9cc8c0f616c00cb337a30ebcbcbc212fab61f99155",
-    "security": "bfd0bcdb97982067da5d1c185569fc0839d6186de6598749e31b8407111d5292",
-    "workflows": "656e3a31a797b3d6a3d407bf4025c2c86a9a041ac023ebb9bff5198a0c4b1958"
+    "security": "baa50b5ee0309240e95d6deb2e95961955f427db66d6658fbea76186e37389a1",
+    "workflows": "5871df388f002fd7dcdd6e165d725b5959685e8d891d627b9dffff13012e1e89"
    },
    "status": "judged",
    "text": "6885dd578efd5d54e93f651f32d57ddd1822f7d77dff4f67e7fedd817e19ad95"
