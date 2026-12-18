@@ -68,6 +68,14 @@ Feature: A release carries a signed record of its security checks
     Then it fails
     And stderr mentions "supersedes 2 claims"
 
+  Scenario: A release whose lock names a release record of another version fails check
+    Given it is released again with "fixed" "one"
+    When a branch records "fixed" "two" and is released
+    And the release branch's lock names the release record its release supersedes
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "states 0.1.1, not 0.1.2"
+
   Scenario: A release whose security record lost its signature fails check
     Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
     When a branch records "fixed" "an overflow" and is released

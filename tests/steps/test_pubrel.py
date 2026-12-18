@@ -692,6 +692,17 @@ def plant_release(pkg):
     pkg.commit("add a release record of the same version")
 
 
+@when("the release branch's lock names the release record its release supersedes")
+def lock_names_previous(pkg):
+    locked = pkg.locked("pkg.demo#release")
+    edge = next(path.read_bytes() for path in pkg.objects().glob("*.cbor")
+                if b"supersedes" in path.read_bytes() and locked.encode() in path.read_bytes())
+    previous = re.search(rb"\x62to\x78\x5a(pub:sha2-384:[a-z2-7]{77})", edge).group(1).decode()
+    path = pkg.root / "corpus" / "corpus.lock"
+    path.write_text(path.read_text().replace(locked, previous))
+    pkg.commit("lock the release record the release supersedes")
+
+
 @then("the release adds no object the abandoned branch added")
 def nothing_abandoned(pkg):
     assert not objects_added(pkg, "HEAD") & objects_added(pkg, "abandoned")
