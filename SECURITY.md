@@ -28,12 +28,15 @@ Earlier versions get no separate fixes.
   key it names in `key`. When the release names who approved it, only that
   login's keys count (see below).
   So must its `security` claim when `release.json` declares security
-  checks, and its `summary` claim when it has one.
+  checks or the release records an approver, and its `summary` claim when
+  it has one.
 
 If `release.json` has neither `key` nor `keys`, they print a warning and do
 not check signatures. A key is trusted because the repository names it, so a
 change to `key` or `keys` is a change to `release.json`, reviewed like any
-other. When it enrols `keys`, `prepare --approved-by LOGIN` refuses before
+other. `check` refuses a release pull request that changes `release.json`
+at all: a release is checked against the keys, approver rule and security
+checks its base holds, and cannot change them for itself. When it enrols `keys`, `prepare --approved-by LOGIN` refuses before
 anything changes unless the corpus's author is a key enrolled for that login.
 
 A key counts only while `release.json` trusts it directly. A key reached
@@ -51,7 +54,11 @@ approved it (`approved_by`), `check` and `tag` count only a signature by a
 key enrolled for that login, and refuse a claim that names more than one.
 A release cut on a laptop records no approver, and any enrolled key counts
 for it, unless `release.json` sets `"require-approver": true`: then
-`prepare`, `check` and `tag` refuse a release that names no approver.
+`prepare`, `check` and `tag` refuse a release that names no approver. The
+setting must be `true` or `false`; anything else is refused, as is a
+package's `false` under the top's `true`, so it cannot be turned off by a
+typo or for one package. The claim that names the approver is
+signature-checked like the identity and release claims.
 
 `pubrel prepare` runs the commands that `release.json`'s `security` section
 declares, with `sh -c`, on the machine of whoever cuts the release. Treat

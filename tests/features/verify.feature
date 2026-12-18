@@ -38,6 +38,7 @@ Feature: A release is checked against the key the repository names
   Scenario: A key that is not a key fails
     When a branch records "added" "a feature" and is released
     And release.json names the identity claim as its key
+    And main gets the same release.json
     And I run "pubrel check origin/main"
     Then it fails
     And stderr mentions "is not an mldsa87 or ed25519 key"
@@ -52,6 +53,7 @@ Feature: A release is checked against the key the repository names
   Scenario: Without a named key, the release passes with a warning
     When a branch records "added" "a feature" and is released
     And release.json names no key
+    And main gets the same release.json
     And I run "pubrel check origin/main"
     Then it succeeds
     And stderr mentions "names no `key`"

@@ -201,6 +201,31 @@ def require_approver(pkg):
     pkg.commit("require an approver")
 
 
+@given(parsers.parse('release.json sets require-approver to the JSON {value}'))
+def require_approver_value(pkg, value: str):
+    """Set `require-approver` to `value`, parsed as JSON, on main."""
+    path = pkg.root / "release.json"
+    config = json.loads(path.read_text())
+    config["require-approver"] = json.loads(value)
+    path.write_text(json.dumps(config, indent=2))
+    pkg.commit("set require-approver")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@when("main gets the same release.json")
+def same_release_json_on_main(pkg):
+    """Commit the release.json checked out to main too, and push it: the
+    base a release is checked against then holds the same rules."""
+    branch = pkg.git("rev-parse", "--abbrev-ref", "HEAD")
+    text = (pkg.root / "release.json").read_text()
+    pkg.git("checkout", "-q", "main")
+    pkg.git("pull", "-q", "--ff-only", "origin", "main")
+    (pkg.root / "release.json").write_text(text)
+    pkg.commit("change release.json on main")
+    pkg.git("push", "-q", "origin", "main")
+    pkg.git("checkout", "-q", branch)
+
+
 @then("it prints the key release.json enrolled")
 def prints_enrolled(pkg, pubtest_ctx):
     assert pubtest_ctx.outcome.stdout.strip() == pkg.enrolled, pubtest_ctx.outcome.stdout

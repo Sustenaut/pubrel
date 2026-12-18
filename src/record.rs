@@ -76,9 +76,12 @@ pub struct Config {
 /// A package's enrolled `keys`, and whether it sets `require-approver`.
 type Enrolment = (BTreeMap<String, Vec<String>>, bool);
 
-/// A package's enrolled `keys` (see `enrolled`), and whether its entry, or
-/// the top it shares, sets `"require-approver": true`: refused without
-/// `keys`, since the setting binds a release to the keys its approver enrols.
+/// A package's enrolled `keys` (see `enrolled`), and whether it requires an
+/// approver: `"require-approver": true` at the top applies to every
+/// package, and a package's entry may set it true under a top that leaves
+/// it unset or false. Refused: a value that is not `true` or `false`; a
+/// package's `false` under the top's `true`; and the setting without
+/// `keys`, since it binds a release to the keys its approver enrols.
 fn keys_and_approver(
     name: &str,
     json: &Value,
@@ -86,11 +89,30 @@ fn keys_and_approver(
     key: Option<String>,
 ) -> Result<Enrolment, String> {
     let keys = enrolled(json.get("keys").or_else(|| top.get("keys")), key)?;
-    let on = json
-        .get("require-approver")
-        .or_else(|| top.get("require-approver"))
-        .and_then(Value::as_bool)
-        == Some(true);
+    let flag = |value: Option<&Value>, whose: &str| match value {
+        None => Ok(None),
+        Some(Value::Bool(b)) => Ok(Some(*b)),
+        Some(other) => Err(format!(
+            "{name}: `require-approver` {whose} must be true or false, not {other}"
+        )),
+    };
+    let at_top = flag(top.get("require-approver"), "at the top of release.json")?;
+    // A repository's only package is the top itself.
+    let own = if std::ptr::eq(json, top) {
+        None
+    } else {
+        flag(json.get("require-approver"), "in its entry")?
+    };
+    let on = match (at_top, own) {
+        (Some(true), Some(false)) => {
+            return Err(format!(
+                "{name}: release.json requires an approver for every package at the top, \
+                 so its entry may not set `require-approver` false"
+            ));
+        }
+        (_, Some(own)) => own,
+        (top, None) => top == Some(true),
+    };
     if on && keys.is_empty() {
         return Err(format!(
             "{name}: `require-approver` binds a release to its approver's keys, so it \
@@ -545,6 +567,22 @@ pub fn summarizes(cfg: &Config, content: &str, version: &Version) -> bool {
     content.starts_with(&format!("{}{version}{BRIEF}", prefix(cfg)))
 }
 
+/// The security claim the lock records for the release it publishes, if
+/// it is that release's: its content reads "`<name> <version> passed`".
+/// A lock keeps an earlier release's security claim after a release that
+/// records none, and that claim speaks for the earlier release only.
+#[must_use]
+pub fn current_security(cfg: &Config, lock_text: Option<&str>) -> Option<String> {
+    let cid = locked(lock_text, &format!("{}#security", cfg.package))?;
+    let version = published_version(cfg, lock_text).ok()??;
+    let content = read_object(cfg, &cid).ok()?;
+    content
+        .pointer("/body/content")
+        .and_then(Value::as_str)?
+        .starts_with(&format!("{}{version} passed", prefix(cfg)))
+        .then_some(cid)
+}
+
 /// What every claim's content about a release of `cfg` starts with.
 fn prefix(cfg: &Config) -> String {
     format!("{} ", cfg.name)
@@ -846,16 +884,16 @@ pub fn releases(cfg: &Config) -> Vec<Release> {
     out
 }
 
-/// Who approved the release a lock records: the `approved_by` row of its
-/// security claim, which a release cut in CI carries and one cut on a
-/// laptop does not. `None` if there is no such claim or row.
+/// Who approved the release a lock records: the `approved_by` row of that
+/// release's own security claim (see [`current_security`]), which a
+/// release cut in CI carries and one cut on a laptop does not. `None` if there is no such claim or row.
 ///
 /// # Errors
 ///
 /// Returns a message if the claim names more than one approver: a release
 /// is approved by one person, whose keys must have signed it.
 pub fn approved_by(cfg: &Config, lock_text: Option<&str>) -> Result<Option<String>, String> {
-    let Some(cid) = locked(lock_text, &format!("{}#security", cfg.package)) else {
+    let Some(cid) = current_security(cfg, lock_text) else {
         return Ok(None);
     };
     let Ok(object) = read_object(cfg, &cid) else {
@@ -1288,6 +1326,55 @@ mod tests {
             .err()
             .unwrap();
         assert!(refused.contains("so it needs `keys`"), "{refused}");
+    }
+
+    // covers: record::keys_and_approver
+    // require-approver is a strict boolean. The top's true applies to every
+    // package, a package may set true under a top that leaves it unset or
+    // false, and a package's false under the top's true is refused.
+    #[test]
+    fn require_approver_is_strict_and_the_top_true_binds_every_package() {
+        let two = |top: &str, a: &str, b: &str| {
+            Config::parse_all(
+                Path::new("/r"),
+                &format!(
+                    r#"{{"keys": {{"octo-cat": ["pub:sha2-256:a"]}}{top}, "packages": [
+                    {{"name": "a", "package": "pkg.a", "tag": "PKG-AAAAAA-10-2026",
+                      "manifest": {{"kind": "cargo-package", "path": "a/Cargo.toml"}}{a}}},
+                    {{"name": "b", "package": "pkg.b", "tag": "PKG-BBBBBB-10-2026",
+                      "manifest": {{"kind": "cargo-package", "path": "b/Cargo.toml"}}{b}}}]}}"#
+                ),
+                "release.json",
+            )
+            .map(|all| all.iter().map(|c| c.require_approver).collect::<Vec<_>>())
+        };
+        let on = r#", "require-approver": true"#;
+        let off = r#", "require-approver": false"#;
+        assert_eq!(two(on, "", ""), Ok(vec![true, true]));
+        assert_eq!(two("", on, ""), Ok(vec![true, false]));
+        assert_eq!(two(off, on, ""), Ok(vec![true, false]));
+        assert_eq!(two(on, on, ""), Ok(vec![true, true]));
+        let loosened = two(on, "", off).unwrap_err();
+        assert!(
+            loosened.starts_with("b: release.json requires an approver for every package"),
+            "{loosened}"
+        );
+        for bad in [
+            r#", "require-approver": "true""#,
+            r#", "require-approver": 1"#,
+            r#", "require-approver": null"#,
+        ] {
+            let top = two(bad, "", "").unwrap_err();
+            assert!(
+                top.contains("at the top of release.json must be true or false"),
+                "{top}"
+            );
+            let own = two("", bad, "").unwrap_err();
+            assert!(
+                own.starts_with("a: `require-approver` in its entry"),
+                "{own}"
+            );
+        }
     }
 
     // covers: record::approver_in

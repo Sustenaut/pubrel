@@ -1,0 +1,4 @@
+{
+  "category": "security",
+  "change": "require-approver must be true or false, and a package may not set it false under the top's true"
+}
