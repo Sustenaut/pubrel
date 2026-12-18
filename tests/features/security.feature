@@ -109,7 +109,6 @@ Feature: A release carries a signed record of its security checks
     And the unreleased changes "fixed" pushed to main
     And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
     When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
-    And the release branch it cut is checked out
     And release.json enrols that key for "mona" instead
     And I run "pubrel check origin/main"
     Then it fails
