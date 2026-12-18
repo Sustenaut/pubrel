@@ -60,6 +60,14 @@ Feature: A release carries a signed record of its security checks
     Then it succeeds
     And CHANGELOG.md has "licences: `printf 'checking\nlicences ok\n'` (cargo-deny 9.9.9) -- licences ok" under "### Security checks"
 
+  Scenario: A release branch that adds a release record of its own version fails check
+    Given it is released again with "fixed" "one"
+    When a branch records "fixed" "two" and is released
+    And the release branch adds a release record of the same version and commit, reached by a supersedes edge from the release
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "supersedes 2 claims"
+
   Scenario: A release whose security record lost its signature fails check
     Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
     When a branch records "fixed" "an overflow" and is released

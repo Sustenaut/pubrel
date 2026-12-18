@@ -834,19 +834,59 @@ fn superseded(object: &Value) -> Option<(String, String)> {
 
 /// The `release` claims of the package's lineage: the one the corpus lock
 /// records and each it supersedes, back to the first. `None` if the lock
-/// records no `release` claim.
+/// records no `release` claim. The edges are read from the corpus of the
+/// branch at hand, so a claim on the walk that supersedes more than one
+/// claim is refused: a branch could otherwise add an edge that leads the
+/// walk to a claim of its own.
 fn lineage(
     cfg: &Config,
     lock: Option<&str>,
-    supersedes: &HashMap<String, String>,
-) -> Option<HashSet<String>> {
-    let current = locked(lock, &format!("{}#release", cfg.package))?;
+    supersedes: &HashMap<String, Vec<String>>,
+) -> Result<Option<HashSet<String>>, String> {
+    let Some(current) = locked(lock, &format!("{}#release", cfg.package)) else {
+        return Ok(None);
+    };
     let mut lineage = HashSet::new();
     let mut at = Some(current);
     while let Some(cid) = at.filter(|c| lineage.insert(c.clone())) {
-        at = supersedes.get(&cid).cloned();
+        at = match supersedes.get(&cid).map(Vec::as_slice) {
+            None | Some([]) => None,
+            Some([one]) => Some(one.clone()),
+            Some(several) => {
+                return Err(format!(
+                    "the release claim {cid} supersedes {} claims ({}); a release supersedes one",
+                    several.len(),
+                    several.join(", ")
+                ));
+            }
+        };
     }
-    Some(lineage)
+    Ok(Some(lineage))
+}
+
+/// The releases of a lineage, one per version: two claims of the lineage
+/// that state one version are refused, unless one of them is `locked`, the
+/// `release` claim the corpus lock records, which is then the one kept.
+fn one_per_version<T>(
+    found: Vec<(Release, T)>,
+    locked: Option<&str>,
+) -> Result<Vec<(Release, T)>, String> {
+    let mut out: Vec<(Release, T)> = Vec::with_capacity(found.len());
+    for (release, extra) in found {
+        let Some(at) = out.iter().position(|(r, _)| r.version == release.version) else {
+            out.push((release, extra));
+            continue;
+        };
+        if Some(release.cid.as_str()) == locked {
+            out[at] = (release, extra);
+        } else if Some(out[at].0.cid.as_str()) != locked {
+            return Err(format!(
+                "the release {} has two release records ({}, {}); a release records one",
+                release.version, out[at].0.cid, release.cid
+            ));
+        }
+    }
+    Ok(out)
 }
 
 /// A security claim read from the corpus: its identifier, the version it
@@ -919,14 +959,16 @@ fn security_of<'a>(
 ///
 /// # Errors
 ///
-/// Returns a message if one release has more than one security record.
+/// Returns a message if one release has more than one security record, a
+/// claim of the lineage supersedes more than one claim, or two claims of
+/// the lineage state one version.
 pub fn releases(cfg: &Config) -> Result<Vec<Release>, String> {
     let prefix = prefix(cfg);
     let mut out = Vec::new();
     let mut identities: Vec<Option<String>> = Vec::new();
     let mut security: Vec<SecurityClaim> = Vec::new();
     let mut summaries: Vec<(Version, String)> = Vec::new();
-    let mut supersedes: HashMap<String, String> = HashMap::new();
+    let mut supersedes: HashMap<String, Vec<String>> = HashMap::new();
     let dir = cfg.corpus_dir().join("objects");
     let Ok(entries) = std::fs::read_dir(&dir) else {
         return Ok(out);
@@ -941,7 +983,10 @@ pub fn releases(cfg: &Config) -> Result<Vec<Release>, String> {
             continue;
         };
         if let Some((from, to)) = superseded(&object) {
-            supersedes.entry(from).or_insert(to);
+            let edges = supersedes.entry(from).or_default();
+            if !edges.contains(&to) {
+                edges.push(to);
+            }
             continue;
         }
         if object.get("type").and_then(Value::as_str) != Some("claim.prose") {
@@ -998,8 +1043,10 @@ pub fn releases(cfg: &Config) -> Result<Vec<Release>, String> {
     let mut found: Vec<(Release, Option<String>)> = out.into_iter().zip(identities).collect();
     let lock = std::fs::read_to_string(cfg.root.join(cfg.lock_rel())).ok();
     let locked_security = locked(lock.as_deref(), &format!("{}#security", cfg.package));
-    if let Some(lineage) = lineage(cfg, lock.as_deref(), &supersedes) {
+    if let Some(lineage) = lineage(cfg, lock.as_deref(), &supersedes)? {
         found.retain(|(release, _)| lineage.contains(&release.cid));
+        let current = locked(lock.as_deref(), &format!("{}#release", cfg.package));
+        found = one_per_version(found, current.as_deref())?;
     }
     let mut out = Vec::with_capacity(found.len());
     for (mut release, identity) in found {
@@ -1018,6 +1065,31 @@ pub fn releases(cfg: &Config) -> Result<Vec<Release>, String> {
     }
     out.sort_by(|a, b| b.version.cmp(&a.version));
     Ok(out)
+}
+
+/// The release the corpus lock records, which must state `version`: the
+/// `release` claim the lock names, whose signature check and tag read, not
+/// whichever claim of the corpus states that version.
+///
+/// # Errors
+///
+/// Returns a message if the lock records no `release` claim, the claim is
+/// not one of the package's releases, or it states another version.
+pub fn current_release(cfg: &Config, version: &Version) -> Result<Release, String> {
+    let lock = std::fs::read_to_string(cfg.root.join(cfg.lock_rel())).ok();
+    let cid = locked(lock.as_deref(), &format!("{}#release", cfg.package))
+        .ok_or_else(|| format!("the corpus lock records no release of {}", cfg.package))?;
+    let release = releases(cfg)?
+        .into_iter()
+        .find(|r| r.cid == cid)
+        .ok_or_else(|| format!("the release record {cid} the corpus lock names is not readable"))?;
+    if release.version != *version {
+        return Err(format!(
+            "the release record {cid} the corpus lock names states {}, not {version}",
+            release.version
+        ));
+    }
+    Ok(release)
 }
 
 /// Who approved the release a lock records: the `approved_by` row of that
@@ -1251,6 +1323,39 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    fn release_of(cid: &str, version: &str) -> Release {
+        Release {
+            version: version::parse(version).unwrap(),
+            date: "2026-12-18".to_owned(),
+            commit: "0".repeat(40),
+            cid: cid.to_owned(),
+            rows: Vec::new(),
+            summary: None,
+            security: Vec::new(),
+        }
+    }
+
+    // covers: record::one_per_version
+    #[test]
+    fn a_lineage_keeps_one_release_per_version() {
+        let found = || {
+            vec![
+                (release_of("pub:planted", "0.2.0"), ()),
+                (release_of("pub:locked", "0.2.0"), ()),
+                (release_of("pub:older", "0.1.0"), ()),
+            ]
+        };
+        let kept = one_per_version(found(), Some("pub:locked")).unwrap();
+        let cids: Vec<&str> = kept.iter().map(|(r, ())| r.cid.as_str()).collect();
+        assert_eq!(cids, ["pub:locked", "pub:older"]);
+        let refused = one_per_version(found(), Some("pub:other")).err().unwrap();
+        assert!(
+            refused.contains("0.2.0 has two release records (pub:planted, pub:locked)"),
+            "{refused}"
+        );
+        assert!(one_per_version(found(), None).is_err());
     }
 
     // covers: record::security_of

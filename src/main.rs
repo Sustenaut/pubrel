@@ -710,10 +710,7 @@ fn check_release(cfg: &Config, base: &str) -> Result<Option<Version>, String> {
         .and_then(|t| {
             manifest::read(&t, cfg.kind).map_err(|_| "the base manifest has no version")
         })?;
-    let release = record::releases(cfg)?
-        .into_iter()
-        .find(|r| r.version == published)
-        .ok_or_else(|| format!("no published release record states {published}"))?;
+    let release = record::current_release(cfg, &published)?;
     let cats: Vec<&str> = release.rows.iter().map(|(c, _)| c.as_str()).collect();
     let expected = version::next(previous.clone(), base_manifest, &cats)?;
     if published != expected {
@@ -1497,10 +1494,7 @@ fn set_versions(cfg: &Config, all: &[Config], release: &Version) -> Result<(), S
 }
 
 fn notes(cfg: &Config, release: &Version) -> Result<String, String> {
-    let found = record::releases(cfg)?
-        .into_iter()
-        .find(|r| r.version == *release)
-        .ok_or_else(|| format!("no published release record states {release}"))?;
+    let found = record::current_release(cfg, release)?;
     let mut text = record::section(&found);
     if let Some(install) = &cfg.install {
         let _ = write!(
