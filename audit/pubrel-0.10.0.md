@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: e25a1dfa077f5115697b46ad6991d7c8c1f55a3f
+commit: 165a670d954b7328dc787ac93c999948c3cd5bac
 last-release: v0.9.7
 ---
 
@@ -26,11 +26,18 @@ This change set was first judged at `340a3fa` as 0.9.8, with two findings that b
 - a release that declares security checks passed `check` and `tag` with an earlier release's security claim. The code now refuses it, and a new scenario shows the refusal;
 - `SECURITY.md` said a typo could not turn `require-approver` off, and a misspelt field name did. `SECURITY.md` and the README now say a misspelt field name is ignored.
 
-Nothing blocks the release. This file should be committed with the release's changes.
+**Judged again after `ee072d9`, for pubrel#160** ("prepare: a short branch name and title for a release of many packages; drive pub 0.7"), at `eead0f6`. `pubrules audit --check` lists 25 inputs of eight judged rules that it changed: §3.2, §3.3, §3.4, §5.5, §9.2, §9.4, §9.7 and §10.1. Each of those rules carries a note. The carried rules' inputs (`usage`, `readme:commands`, `readme:related`, `lock:related`) did not change. What it adds:
+- `unfinished::release_branch` shortens a branch name that would pass 255 bytes to `release/<first tag>+<n>-more-<hash>`, and `release_title` shortens the pull request title past 256 characters.
+- The claim commit and the release commit name every tag on a `Release tags:` line. `open_releases` reads a shortened branch's tags from its tip's line, and counts the branch open for every package when it cannot.
+- `PUB_REQUIRED` admits `pub` below 0.8.0, where it stopped below 0.7.0.
+
+`open_releases` still fails closed, and a forged `Release tags:` line can do no more than deleting the branch already could (§9.4). Nothing in #160 gets around `check` or `tag`. Two of its doc claims are false, and they block the release (findings 17 and 18). `pubrel next --package pubrel` still gives 0.10.0.
+
+Nothing blocks the release. Judging again for pubrel#160 found two findings that blocked (17 and 18, both false docs); both are fixed in this branch (see Sections met). This file should be committed with the release's changes.
 
 ## Blocks a release
 
-None.
+None. Findings 17 and 18, found when judging again for pubrel#160, are fixed in this branch before release: see Sections met.
 
 ## Falls short of the standard
 
@@ -40,8 +47,11 @@ None.
    - An extra security object for the same version also passes `check`, whether a release pull request adds it or `pub` exports it again from an earlier attempt (see `exported_cleanly`). `withdraw::strays` looks only for release records that name another commit. Which object's rows are shown depends on `read_dir` order.
    - `check` and `tag` decide correctly. What a reader sees may not be what they checked. Taking the rows of the release being tagged from `current_security`, and refusing in `check_release` an added security claim other than the locked one, would close it. Found by reading, not by a run. `e25a1df` does not change `record::releases`.
 2. **§4.1 fuzz targets** (`src/published.rs:136`). `read_object` reads outside input, and no fuzz target reaches it, as far as calls can be followed. The same holds for `require_signed`, `record::approved_by`, `record::approver_in` and `record::current_security`, which reads the security claim's content. `release_json.rs` reaches the stricter `require-approver` parsing through `Config::parse_all`. Carried forward from 0.9.7, finding 2.
-3. **§3.4 and §9.7, a `// covers:` comment that is not true** (`src/record.rs:1122`). It says `require_pub`, with no module path. The test under it checks `PUB_REQUIRED` and never calls `require_pub`. It should read `record::PUB_REQUIRED`. The other 57 comments name items in their own module that the test exercises, including the one this release adds. Carried forward from 0.9.7, finding 3.
+3. **§3.4 and §9.7, a `// covers:` comment that is not true** (`src/record.rs:1122`). It says `require_pub`, with no module path. The test under it checks `PUB_REQUIRED` and never calls `require_pub`. It should read `record::PUB_REQUIRED`. The other 57 comments name items in their own module that the test exercises, including the one this release adds. The two that pubrel#160 adds are true too (§3.4). Carried forward from 0.9.7, finding 3.
 4. **§3.2 property tests** (`Cargo.toml`). proptest is not a dev-dependency. The cases with an invariant to state are the bump arithmetic (`version::next`) and `ready::canonical` (a plan hashes the same whatever order its keys are written in). Carried forward from 0.9.7, finding 4.
+19. **§9.2, two docs #160 left behind** (`src/unfinished.rs:169-171`, `:249-251`).
+    - `open_releases` says "A branch is done when every tag its name carries (`release/<tag>[+<tag>...]`) is on `origin`". For a shortened name, the tags now come from its tip's `Release tags:` line. With no such line, the branch is open to every package, and only the comment inside the function says so.
+    - `claim` says the claim commit names "its token, pid and time". It now names every tag too. That line is what `ready` reads.
 
 ## Worth considering
 
@@ -51,7 +61,7 @@ None.
 8. **§9.8 Related tools** (`README.md:601`). crates.io has `cargo-semver-checks` 0.52.0 as of 2026-12-18, and the row says 0.51.0. Re-check the row at 0.52.0. The CI example in the README names the same version.
 9. **§9.8 Related tools** (`README.md:604`). The row names `toml_edit` 0.22, which `Cargo.lock` holds, and says why pubrel stays there. Its "0.25.21 is out (crates.io, 2026-12-16)" is a patch behind: crates.io has 0.25.22+spec-1.1.0. The reason still holds. The date and version could be brought up to date when the row is next touched. Carried forward from 0.9.7, finding 9.
 10. **§3.3 oracles** (`src/version.rs`). `version::next` is checked only against hand-written expected versions. `semver` is already a dependency, and its `VersionReq` "^0.3.1" is Cargo's own reading of a compatible bump. A test could ask it whether each bump `next` makes is compatible. This is under the declared RS-TEST-01 exception, so not a gap yet. Carried forward from 0.9.7, finding 10.
-11. **§9.2 module docs**. 53 private items have no docs (`clippy::missing_docs_in_private_items`), the same count as v0.9.7. Every module opens with a `//!` doc, and every item this release adds is documented, `part_cid` among them. `record::approved_by`'s summary (`src/record.rs:889-891`) still says `None` "if there is no such claim or row", and it also returns `None` when the claim cannot be read. Its last line is 104 characters, where the new text was spliced in. Carried forward from 0.9.7, finding 11, with the long line added.
+11. **§9.2 module docs**. 53 private items have no docs (`clippy::missing_docs_in_private_items`), the same count as v0.9.7. Every module opens with a `//!` doc, and every item this release adds is documented, `part_cid` among them. `record::approved_by`'s summary (`src/record.rs:890-892` since pubrel#160) still says `None` "if there is no such claim or row", and it also returns `None` when the claim cannot be read. Its last line is 104 characters, where the new text was spliced in. Carried forward from 0.9.7, finding 11, with the long line added.
 12. **§10.1 writing**. The machine lists 50 sentences that join two ideas with a semicolon, one more than at v0.9.7. `SECURITY.md`'s require-approver paragraph no longer has one: it is now four sentences. The exceptions in the new text:
     - `SECURITY.md:39` is an unwrapped line of 125 characters, where the new sentence was spliced in.
     - The README's new parenthetical (`README.md:287-288`) puts a second idea inside the sentence on what the value must be. `SECURITY.md` gives it a sentence of its own.
@@ -72,6 +82,13 @@ None.
     - **Only `release.json` is compared.** Once `check` finds a release, it does not refuse other files the pull request changes (`src/main.rs:463-476`). That includes `.github/workflows/release.yml`, which decides how `check` runs on that pull request. The review is the guard there, as for any workflow change.
     - **Line endings.** The comparison is byte for byte, between the working tree and `git show`. A checkout that converts line endings (`core.autocrlf` on Windows) would fail every release pull request. That fails closed, and CI checks out on Linux.
     - **Unknown fields.** `Config::from_json` ignores fields it does not know, so `"require-aprover": true` leaves the setting off. `SECURITY.md:59-61` and `README.md:287-288` now say so. Refusing unknown fields of `release.json` would close it, and that is a code change for a person to decide.
+20. **§9.4, the new scenario does not show that `ready` reads the `Release tags:` line** (`tests/features/multi.feature:96-112`). Both packages in it are in the shortened release. If `release_tags` read nothing, `open_releases` would count the branch open for every package, and `ready --all` would print the same two lines. Two scenarios would show the line is read. In one, a package left out of the shortened release is still ready. In the other, a shortened release whose tags are all on `origin` is done.
+21. **§10.1, the new text.**
+    - `release_branch`'s doc (`src/unfinished.rs:79-83`) is one sentence of some 70 words.
+    - It says two different releases "never share a branch". The hash is cut to 48 bits, so that is very unlikely, not impossible. A collision would fail closed: the claim's empty lease refuses the second prepare.
+    - The `fixed` change row joins two ideas with a semicolon.
+    - The README's "(0.1 to 0.7)" and the doc's "pubrel reads either" are also covered by finding 18. "Either" no longer fits a list of seven releases.
+    - `MAX_REF` (255 bytes, `refs/heads/` included) and `MAX_TITLE` (256 characters) are stated as GitHub's limits. They are unverified here. The pull request reports the push failing at about 600 bytes.
 
 ## Judged rules
 
@@ -83,12 +100,16 @@ Verdict: falls short, finding 4. `Cargo.toml` still has no dev-dependencies, so 
 - four `security.feature` scenarios.
 
 A table suits the strict-boolean rule, which has a handful of cases. It is not an invariant over random sizes. Not blocking: the fuzz targets already run the version arithmetic and `release.json` parsing on random input.
+**Judged again after `ee072d9`, for pubrel#160.** The new tests are fixed examples again: two unit tests (`a_release_branch_name_fits_in_a_ref`, `a_release_title_fits_on_github`), the widened table in `the_releases_of_pub_it_drives_are_from_0_1_up_to_0_7`, and one `multi.feature` scenario. `release_branch` has invariants a property test could state over random tag lists: the name always fits in a ref, `shortened` recognises every name it shortens and no name it leaves whole, and different lists give different names. The unit test checks each of these at three sizes. `Cargo.toml` still has no dev-dependencies. Verdict unchanged, finding 4.
+
 <!-- /rule -->
 
 <!-- rule 3.3 judged -->
 ### §3.3 Oracles
 
 Verdict: worth considering, finding 10. No established crate implements pubrel's rule for which bump a category needs. The part that has an independent statement is compatibility under Cargo's `^` rule, and `semver::VersionReq` implements that. No oracle is in the tests now, and RS-TEST-01's exception says so. This release adds no algorithm another crate implements. Reading `release.json` from the base, the strict boolean and which security claim is current are pubrel's own policy.
+**Judged again after `ee072d9`, for pubrel#160.** The tests that changed check pubrel's own naming and the range of `pub` it admits. No other crate implements either. Verdict unchanged, finding 10.
+
 <!-- /rule -->
 
 <!-- rule 3.4 judged -->
@@ -98,6 +119,12 @@ Verdict: falls short, finding 3. There are 58 `// covers:` comments, one more th
 - **`src/record.rs:1333`, `record::keys_and_approver`** (`require_approver_is_strict_and_the_top_true_binds_every_package`). The test calls `Config::parse_all`, which reaches `keys_and_approver` through `from_json` for each entry. It asserts that the top's `true` binds both packages, and that an entry's `true` stands alone under an unset or `false` top. It asserts that an entry's `false` under the top's `true` is refused, naming `b`. It asserts that a string, a number and `null` are refused at the top and in an entry. The claim holds.
 
 The test covers only the branch for a repository that lists packages. The scenario "require-approver is true or false, nothing else" covers a repository's only package, where the entry is the top (`std::ptr::eq`). `releases_here`, `same_release_json`, `current_security` and `part_cid` have no `// covers:` comment, and the scenarios cover them (see §9.4). `src/record.rs:1122` still says `require_pub`, and its test still checks only `PUB_REQUIRED`. The other comments were judged at v0.9.7, and their tests have not changed.
+
+**Judged again after `ee072d9`, for pubrel#160.** There are 60 `// covers:` comments, two more. I read both against their tests:
+- **`src/unfinished.rs:943`, `unfinished::release_branch, unfinished::shortened`.** The test calls both. It checks a full name for two tags, a shortened name for 27 that fits in a ref and keeps the first tag, a different name for 28, and the fallback when the first tag is 250 bytes long. It also checks that `shortened` refuses `v0.7.0+algo-more-v1.0.0`. The claim holds.
+- **`src/unfinished.rs:970`, `unfinished::release_title`.** The test calls it for one tag and for 27. The claim holds.
+
+The test under `unfinished::remote_tags, unfinished::released` (`:921`) now passes tag lists to `released`, and still exercises both. `tags_line` and `release_tags` have no comment. The new scenario reaches them, but finding 20 notes that it would pass without `release_tags`. `src/record.rs:1122` still says `require_pub`, over a test renamed `…_up_to_0_7` that still checks only `PUB_REQUIRED`. Verdict unchanged, finding 3.
 
 What the machine found:
 - `src/api.rs:142`: // covers: api::allowed
@@ -124,6 +151,8 @@ It is long, not short, because a binary-only crate has no crate docs and section
 - **True for `check` and `tag`:** the security claim that names the approver must be signed. `record_parts` adds it whenever it is the current release's, and `approved_by` reads no other claim. Finding 1 notes that the changelog reads more widely.
 - **True:** `check` refuses a release pull request that changes `release.json`, and `tag` reads main's. Finding 16 notes how a pull request can avoid being seen as a release.
 - **True now:** "`check` and `tag` refuse a release whose record is missing or unsigned" (`README.md:414-415`). At `340a3fa` it was false from a package's second release on. `part_cid` now takes the security part from `current_security` in `check_release`, `tag_one` and `exported_cleanly`, so an earlier release's claim does not count. The new scenario "A release cut without its declared checks fails check, though an earlier release passed them" shows it.
+**Judged again after `ee072d9`, for pubrel#160.** The README's one change is `README.md:616`: `pub` "(0.1 to 0.7)", where it said 0.6. No released `pub` 0.7 exists, which is finding 18. `README.md:349-350` still gives the branch as the tags joined by `+`, and a release of many packages now gets a shortened name. That is finding 17. Both block. `README.md:31`'s `release/vX.Y.Z`, for one package, still holds, since one tag is shortened only when it passes 236 bytes (255, less `refs/heads/release/`). Verdict: blocks, findings 17 and 18.
+
 <!-- /rule -->
 
 <!-- rule 7.1 judged -->
@@ -138,6 +167,10 @@ I looked for ways around the new logic:
 - Every place that verifies a release's parts takes the security part through `part_cid`: `check_release` (`src/main.rs:665`), `exported_cleanly` (`:1394`) and `tag_one` (`:1592`). Those are the only callers of `record_parts` and of `published::require_signed`. `publish` verifies no signatures, which finding 13 is about.
 - `record_parts` asks for `security` when checks are declared or a current claim exists. `part_cid` then finds the current claim or refuses with `missing_part`'s "declares security checks, but the release of … records none". So the two agree.
 - A claim worded otherwise, an earlier release's claim kept in the lock, or one that names another version is not current to `current_security`. `check` then refuses the release when it declares checks. When it declares none, `approved_by` reads no approver, so such a claim cannot narrow or widen whose keys count, and `require-approver` refuses the release.
+
+**Judged again after `e25a1df`, for pubrel#157** (`f910949`, "Release from a label"), which changed `.github/workflows/ci.yml`:
+- The `rust-ci.yml` pin moves from pubrules v0.64.1 to v0.64.2. `rust-ci.yml` itself is unchanged between those tags, so every check `SECURITY.md` says CI runs, and on which events, still holds.
+- A new `label-release` job calls pubrules' `release.yml@v0.64.2` on a push to `main` after `ci` and `release` pass, with `contents: read`, `id-token: write` and `pull-requests: write`. That is a second way to cut a release, which `SECURITY.md` did not name. Its statements stay true: releases are still cut only from `main`, and `check` and `tag` verify a release however it was cut. `SECURITY.md` now has a "How a release is cut" paragraph that names both ways, as `release.yml`'s own header describes the label route: `pubrel ready` and a plan comment with no secret, approval by package-release-squad in the `release-pubrel` environment, and a cut by the convergence engine signed with the approver's key. Verdict unchanged.
 
 The machine matched 12 checks, all run from `.github/workflows/ci.yml`. The fuzz paragraph still says the package publet's objects are not fuzzed (finding 2). The document still lacks `pubrel publish` (finding 13).
 
@@ -165,6 +198,8 @@ Verdict: worth considering, finding 11. `main.rs` and each of the 11 modules ope
 
 The updated docs of `record_parts`, `keys_and_approver` and `approved_by` match the code. `Config::read_all`'s `# Errors` (`src/record.rs:128-139`), which `parse_all`'s refers to, now lists every refusal of `require-approver`: a value that is not `true` or `false`, a package's `false` under the top's `true`, and a value set without `keys`. That answers the 0.9.8 judgement's finding 5. The exception is `approved_by`'s summary (finding 11). `pubrules audit prepare` ran the clippy lint at `e25a1df` and counted 53 undocumented private items, as at v0.9.7.
 
+**Judged again after `ee072d9`, for pubrel#160.** Each new item has a doc that says what it does and why: `MAX_REF`, `release_branch`, `MAX_TITLE`, `release_title`, `TAGS_LINE`, `tags_line`, `shortened` and `release_tags`. Each doc matches the code, except as finding 21 notes. `released` has a new doc, and so does `record.rs`'s module doc. Two older docs were not brought up to date: `open_releases` and `claim` (finding 19). `require_pub`'s doc describes an unreleased `pub` 0.7.0 as done (finding 18). The clippy lint at `eead0f6` still counts 53 undocumented private items. Verdict: falls short, findings 19 and 18 added to 11.
+
 What the machine found:
 - `src/api.rs:110`: missing documentation for a function
 - `src/api.rs:124`: missing documentation for a function
@@ -191,6 +226,17 @@ Five older scenarios gain the step "main gets the same release.json". I read it 
 
 `make -k check` at `e25a1df`, against `pub` 0.6.1, passes 160 scenarios and 61 unit tests.
 
+**Judged again after `ee072d9`, for pubrel#160.** `multi.feature` gains "A release whose branch name would be too long for GitHub gets a short one". `prepare --all` with two 120-character tag prefixes pushes a shortened branch and opens a pull request with a shortened title. `ready --all` then names that branch for both packages. Its steps (`tests/steps/test_pubrel.py:1298-1333`) check the ref length and the `+1-more-<12 hex>` suffix, and that origin holds the branch. Finding 20 notes what it does not tell apart.
+
+I read `open_releases` for a way to miss an open release or cut two at once:
+- Only `ready` calls it (`src/main.rs:930`), and `ready` is what the label route runs before the engine cuts. `prepare` relies on the claim's empty lease, and `check` and `tag` read nothing from a branch name.
+- A shortened name is one whose last `+` part is `<digits>-more-<12 hex>` (`src/unfinished.rs:138-148`). Every name `release_branch` shortens has that form, and the unit test checks it. A full name of that form, from a tag that happens to end so, is read through its tip's line. Since #160, claim and release commits always carry that line (`src/main.rs:1260-1265`, `src/unfinished.rs:265-268`).
+- Some tips have no `Release tags:` line: a merge of main into the release branch, a hand-made commit, or a branch cut before 0.10.0. A fetch can also fail. In each case `release_tags` returns `None`, and the branch is open for every package (`:198-206`). That fails closed: `ready` refuses until the release is merged or withdrawn.
+- To forge a line takes push access to the release branch on `origin`. A forged line can make `ready` skip that branch for a package, and the same person can already delete the branch, which `ready` then cannot see. So #160 adds no way past `ready`. A release with the same tags gets the same name, and the lease refuses a second claim. A 48-bit hash collision would give the same name too, and also be refused. Two releases with different tag sets rely on `ready`, as they did before #160.
+- No security check depends on any of this: `check` and `tag` verify signatures however the branch was named.
+
+The `pub` 0.7 widening is not backed by a run here. No `pub` 0.7 binary exists under `/home/david/git/scratch`: the `pub` binaries there are 0.6.0, 0.6.1, 0.5.1 and unreleased builds after 0.2.1 to 0.5.1. So `make functional` ran only against `pub` 0.6.1 (finding 18). `make -k check` at `eead0f6` against `pub` 0.6.1 passes 161 scenarios and 63 unit tests. Verdict: met, with findings 15 and 20.
+
 What the machine found:
 - tests/features has 17 feature files
 <!-- /rule -->
@@ -199,6 +245,8 @@ What the machine found:
 ### §9.7 `// covers:` comments
 
 Verdict: falls short, finding 3. The comments that name module-private items do so by module path, as the rule asks. That includes this release's `record::keys_and_approver`. The exception is still `src/record.rs:1122`, which gives `require_pub` and no module. There is no `TESTING.md` or doc-coverage guard, and a binary needs neither.
+**Judged again after `ee072d9`, for pubrel#160.** The two new comments name `unfinished::release_branch`, `unfinished::shortened` and `unfinished::release_title` by module path, as the rule asks, and both are true (§3.4). `src/record.rs:1122` still gives `require_pub` with no module. Verdict unchanged, finding 3.
+
 <!-- /rule -->
 
 <!-- rule 10.1 judged -->
@@ -211,6 +259,13 @@ Verdict: worth considering, finding 12. The machine lists 50 sentences with a se
 - the new error messages.
 
 They name the field, function and command exactly, and have no "simply" or "just". The exceptions are in finding 12. The two claims the 0.9.8 judgement found false are now true (see Sections met).
+
+**Judged again after `ee072d9`, for pubrel#160.** I read the new docs in `src/unfinished.rs` and `src/record.rs`, the README's changed line and the two change rows. They name the limits, the line and the functions exactly, with no "simply" or "just". The exceptions:
+- The claims about `pub` 0.7.0 describe a planned release as done (finding 18, which blocks).
+- `release_branch`'s long sentence, its "never", and the `fixed` row's semicolon are finding 21.
+- `require_pub`'s doc is now longer still (finding 12).
+
+Verdict: worth considering, findings 12 and 21, and finding 18 blocks.
 
 What the machine found:
 - `README.md:53`: two ideas joined by a semicolon
@@ -309,6 +364,18 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 
 ## Sections met
 
+- **Fixed before release, after `eead0f6` (findings 17 and 18, blocking, from the judgement for pubrel#160).**
+  - 17: the README now says when a release branch's name is shortened, what it becomes (`release/<first tag>+<n>-more-<hash>`), the short title, and that the release's commits name every tag on a `Release tags:` line, which `ready` reads.
+  - 18: the change row, `require_pub`'s doc and the README now say pub 0.7 is admitted ahead of its release, on pubrel#160's run against publet main's `pub`, and that 0.6.1 is the latest released. Whether to admit an unreleased minor version at all is a person's decision; the text is now true.
+  What the findings said:
+  17. **§5.5, the README names a release branch that pubrel no longer always makes** (`README.md:349-350`). It says "The branch is `release/` and the tags joined by `+`". Since pubrel#160, a release whose joined name would pass 255 bytes is cut on `release/<first tag>+<n>-more-<hash>` (`src/unfinished.rs:87-109`), with the title "Release <first tag> and <n> more" (`:117-124`). The new scenario at `tests/features/multi.feature:96` shows exactly that. publet's 27-package release, the case #160 was made for, is one of them. The README says nothing of the short name, the short title, or the `Release tags:` line that `ready` reads to find the release still open. Fix, in the README only: say when the name is shortened, what it then is, and that both commits name every tag on a `Release tags:` line, which `ready` reads.
+  18. **§10.1 and §9.2, `pub` 0.7.0 is described as released and tested, and it is neither** (`corpus/publets/pkg.pubrel/unreleased/20261218T143001Z-drives-pub-0-7.json`, `src/record.rs:684-695`, `README.md:616`).
+      - The change row says "pub 0.7.0 changes only its command line …, and the suite passes against it". `require_pub`'s doc says the same, ending "as its suite passing against each confirms". The README says pubrel drives "a released `pub` (0.1 to 0.7)".
+      - There is no `pub` 0.7.0. On 2026-12-18, `git ls-remote --tags` on Sustenaut/publet lists `v0.6.0` and `v0.6.1` and no 0.7 tag. publet-cli's manifest on publet's main (`8d33cfb`, `porcelain/Cargo.toml`) says 0.6.1. Its unreleased rows hold one `changed` row, the command-line rules, and three `internal` rows. So what 0.7.0 will change is planned, not done, and more could land before it is cut.
+      - The suite has not run against a released 0.7. pubrel's CI installs `pub` v0.6.1 (`.github/workflows/ci.yml:102`). The pull request says the suite passed against publet main's `pub`, wrapped to report 0.7.0. That run is unverified here. It is also not the release the row names.
+      - `require_pub`'s own doc says "A later minor version is admitted once the suite passes against it". Admitting `<0.8.0` now goes against that.
+      - Not a way around a security check: `check` and `tag` verify signatures with `publet-core` and never run `pub`. What is at stake is `prepare` driving a `pub` nobody has tested with it.
+      - Fix, either way: release `pub` 0.7.0 first, run `make functional PUB_BIN_DIR=<its bin>`, and keep the text. Or keep the range and reword the row and the doc to what was run, naming the publet commit. Or leave the range at `<0.7.0` until 0.7.0 is out. Choosing between these is a decision for a person.
 - **The 0.9.8 judgement's finding 1, fixed before release.** A release that declares security checks no longer passes `check` or `tag` with an earlier release's security claim. `part_cid` (`src/main.rs:612-619`) takes the security part from `record::current_security` in all three places that verify a release's parts: `check_release`, `exported_cleanly` and `tag_one`. No other path verifies them. The new scenario "A release cut without its declared checks fails check, though an earlier release passed them" passes. The README's "`check` and `tag` refuse a release whose record is missing or unsigned" and `SECURITY.md:30-32` are now true.
 - **The 0.9.8 judgement's finding 2, fixed before release.** `SECURITY.md:58-61` no longer says a typo cannot turn `require-approver` off. It says the value is strict, that a package may not set it `false` under the top's `true`, and that a misspelt field name is not caught. `README.md:287-288` says the same. Both match `Config::from_json`. Refusing unknown fields is finding 16, for a person to decide.
 - **The 0.9.8 judgement's finding 4, answered.** The rows for the stricter `require-approver` and for refusing a release pull request that changes `release.json` are now `changed`, as the README's Versioning section (`README.md:628-650`) asks of a change to a file pubrel reads. A new `security` row records the fix to finding 1. `pubrel next --package pubrel` gives 0.10.0.
@@ -338,6 +405,10 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 | `make vet` (whole repository) | pass |
 | `make -k check PUB_BIN_DIR=…/pub-0.6.1/bin` (review, at `e25a1df`) | exit 0: `sync-check`, `fmt-check`, `lint`, `test` (61 unit tests), `doc`, `functional` (160 of 160 scenarios), `publish-check` (of the manifest's 0.9.7, which `prepare` bumps), `supply-chain-check`, `vet` and `deny` all pass |
 | `pubrel next --package pubrel` (review, at `e25a1df`) | 0.10.0 |
+| `make -k check PUB_BIN_DIR=…/pub-0.6.1/bin` (review, at `eead0f6`, after pubrel#160) | exit 0: `sync-check`, `fmt-check`, `lint`, `test` (63 unit tests), `doc`, `functional` (161 of 161 scenarios), `publish-check`, `supply-chain-check`, `vet` and `deny` all pass |
+| `cargo clippy -p pubrel -- -W clippy::missing_docs_in_private_items` (at `eead0f6`) | 53 undocumented private item(s) |
+| `cargo build --release`, then `pubrel next --package pubrel` (at `eead0f6`) | 0.10.0 |
+| `git ls-remote --tags` on Sustenaut/publet (2026-12-18) | `v0.6.0`, `v0.6.1`; no 0.7 tag |
 
 ## Checks not run
 
@@ -345,6 +416,9 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 - **`make vectors-check`:** pubrel has no test vectors, under the RS-TEST-01 exception.
 - **The docs.rs build and `cargo test --doc`:** pubrel is binary only, so docs.rs renders no pages for it and it has no doctests (§9.1, §9.2).
 - **Findings 1 and 16 end to end:** a run would need a hand-built claim object, or a release pull request that renames its package. Both rest on reading `record::releases`, `withdraw::strays`, `releases_here` and `tag_one`.
+- **`make functional` against `pub` 0.7:** no `pub` 0.7 binary exists under `/home/david/git/scratch`, and publet has released no 0.7.0 (finding 18).
+- **The suite against publet main's `pub` wrapped to report 0.7.0,** which pubrel#160's description reports: not re-run here.
+- **GitHub's 255-byte ref and 256-character title limits:** unverified (finding 21).
 - **`tag` refusing an earlier release's claim, end to end:** no scenario runs it. It rests on reading `tag_one`, which calls the same `part_cid` as `check_release`.
 
 ## Scopes
@@ -353,11 +427,11 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "e25a1dfa077f5115697b46ad6991d7c8c1f55a3f",
+ "commit": "165a670d954b7328dc787ac93c999948c3cd5bac",
  "files": {
   "each:docs": {
-   "README.md": "16d649608b28e281095db7fb2dfb959dbf76e46525d992778e105cbe3bb5be75",
-   "SECURITY.md": "182ba8d91452a68b43045fac3ca6c9659311f84e2ecfceb2fe6ba06344b503aa"
+   "README.md": "f0a67b90c32d260cf3632be0a486a11618745ce84ae624e83654b6e74be1dc63",
+   "SECURITY.md": "e79d766afa20434f122950391fc5aa7c1d790dacc1e7713bd4db19e14b716603"
   },
   "each:features": {
    "tests/features/add.feature": "44bc893469dc0fc6d758163423e8e8a7b503d21389c990a73bcb3e35b40efe23",
@@ -366,7 +440,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "tests/features/check.feature": "b776774f8424cef74337eebdfe52425d6003311de81d1474e125f0a8eb917d62",
    "tests/features/cli.feature": "15a3dea3071c0ecb40beb53240b2cf42fe6a2d150529edd3bfbe74139deac710",
    "tests/features/fragments.feature": "e091eff2955339aadfdf88710766c36d737b74cf5cd5a20c4df331d79788a6a9",
-   "tests/features/multi.feature": "c46112e3e05db41ce3d44aaaedceca7272bc91679ef656639567d7a01fd42892",
+   "tests/features/multi.feature": "444e134203523259b3bb258a129919872f4cf906cccf4c27775939e169751865",
    "tests/features/next.feature": "4e33c805057a741a7b44978095bc4831032a2c72f7008865fd1f97e65975cdc9",
    "tests/features/prepare.feature": "30d151bfc56d71314f3241602e358d7cdbc2e54544f2bf9c2757d1345e285457",
    "tests/features/publish.feature": "7b5a052cfb495fc5e1fdf31303d8531d17079a2f11a08de18d619b00da3241ef",
@@ -381,14 +455,14 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "each:sources": {
    "src/api.rs": "174d716591dd0e5decb619949578d88289dd413df5e2dfd78bceeeab33d375dd",
    "src/jsdelivr.rs": "36d518694f0128c76a894da4bca5a873a2fff39d340557f35b18958726bbb0eb",
-   "src/main.rs": "ff2e4d4ad1120960a1cdc25ea0e3bdda044f92fc42abfe66f8d3c631185980b4",
+   "src/main.rs": "dfdd358aa05f40fddf577cd1e003670ae827a58d5377ff4d36a4342efdb538ba",
    "src/manifest.rs": "ccdd7e2353b20c0607fb4acd5efee7048fd77aa783e3c8bfa15b194e5ee0d87a",
    "src/order.rs": "c1637b740efca8f6632769546fcdf80b4e6195f7c4fa872d0b879531357c38e8",
    "src/published.rs": "cd3e187283f3e62fe9428ce658911c1c0f553af81c452620049efe618d1619f4",
    "src/ready.rs": "f3fcc3ff6b0ac05d8d7d1037de31d128f212eb7c4cadd7f5fea8e4eb3fac9395",
-   "src/record.rs": "dd62d9219a578141d24cfa5ca8cb19f9770de80cdb64538bb1345a060389906b",
+   "src/record.rs": "d99df31f0b1a5eac9d34069ba204b17660da0cf1bc61aac117043362e2452f73",
    "src/security.rs": "cba660b035c439d5550c81aa8d3ad198db4665a6459eed64ca0d8c237b04cc48",
-   "src/unfinished.rs": "cd1e4cff485b0c5144a05f798ec72b2508d85ea7a8963735ed19a343beb6df8f",
+   "src/unfinished.rs": "065a2c8ddfc05bcb20704ea32493ac98760e37951ae48e105b06f2e939e65776",
    "src/version.rs": "86ab6689c0701ce13cf7238cda1d6853c97f84a64898ff2d50411cea7043ec0d",
    "src/withdraw.rs": "50eeda1794c5880c37be3ac58f6d8031fd93c95803bcd884208222c8dc1842af"
   }
@@ -410,7 +484,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "de602b621975225ce108f16075ceaba8cefc28f08125acdc115e36aa3479ebbb",
-    "tests": "9bcdee072b390ae459ed3a640a5fd49540fff51abcf2e4a8e91bd0ff3fbc4be3"
+    "tests": "993e855b485dfad56b1bf3622bb897df7cf732c9b49e9216ec80f2782d8fbf2e"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -423,7 +497,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "16d649608b28e281095db7fb2dfb959dbf76e46525d992778e105cbe3bb5be75"
+    "readme": "f0a67b90c32d260cf3632be0a486a11618745ce84ae624e83654b6e74be1dc63"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
@@ -432,8 +506,8 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "parts": {
     "manifest:dependencies": "dfc2bb4deaee4352d581edae7c72d6462cd8a5d4d171c98eaec6c7af67c0022a",
     "release-json:security": "f07cd03df12c887532c69b9cc8c0f616c00cb337a30ebcbcbc212fab61f99155",
-    "security": "bfd0bcdb97982067da5d1c185569fc0839d6186de6598749e31b8407111d5292",
-    "workflows": "656e3a31a797b3d6a3d407bf4025c2c86a9a041ac023ebb9bff5198a0c4b1958"
+    "security": "baa50b5ee0309240e95d6deb2e95961955f427db66d6658fbea76186e37389a1",
+    "workflows": "5871df388f002fd7dcdd6e165d725b5959685e8d891d627b9dffff13012e1e89"
    },
    "status": "judged",
    "text": "6885dd578efd5d54e93f651f32d57ddd1822f7d77dff4f67e7fedd817e19ad95"

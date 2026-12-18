@@ -688,9 +688,11 @@ pub fn pub_program() -> String {
 /// refuse unsigned generation records and count only signed evidence, and pub 0.5.0 only
 /// that keys and signatures are dated when they are made, and pub 0.6.0 that
 /// new keys are ML-DSA-87 and new objects sha2-384, Ed25519 staying for legacy
-/// keys (pub 0.6.1 adds the `PUB_SIGNER` hook), and pub 0.7.0 only its command
-/// line (the pub* exit codes, a one-line `pub --version`); pubrel reads either, and
-/// relies on nothing else of these, as its suite passing against each confirms. A later minor version is
+/// keys (pub 0.6.1 adds the `PUB_SIGNER` hook), and pub 0.7, not yet released,
+/// only its command line (the pub* exit codes, a one-line `pub --version`);
+/// pubrel reads either, and relies on nothing else of these, as its suite
+/// passing against each released one confirms. 0.7 is admitted ahead of its
+/// release, on pubrel#160's run against publet main's `pub`. A later minor version is
 /// admitted once the suite passes against it.
 ///
 /// # Errors

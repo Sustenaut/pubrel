@@ -348,7 +348,13 @@ Every package's API check and security checks run first, each with its
 own `PUBREL_PACKAGE` and `PUBREL_VERSION`. If any fails, nothing is
 released and no branch is made. The branch is `release/` and the tags
 joined by `+` (`release/publet-algorithms-v0.2.2+v0.2.2`), and the pull
-request's notes hold each package's under its name. Merging it releases
+request's title names every tag. When that branch name would pass GitHub's
+255-byte limit for a ref, the branch is `release/<first tag>+<n>-more-<hash>`
+instead, where `<n>` counts the other tags and `<hash>` is the first twelve
+hex digits of the SHA-256 of the full name, and the title is
+`Release <first tag> and <n> more`. Either way, the release's commits name
+every tag on a `Release tags:` line, which `ready` reads to find a release
+still open. The pull request's notes hold each package's under its name. Merging it releases
 them all: `check` checks each release it carries, and `tag` tags each
 package whose new version main holds. A package with nothing to release is
 reported and left out. With one package to release, `--all` cuts the same
@@ -613,7 +619,8 @@ cargo install --locked pubrel
 Each GitHub release also names its own version
 (`cargo install --locked pubrel --version X.Y.Z`).
 
-Cutting a release (`pubrel prepare`) drives a released `pub` (0.1 to 0.7) to
+Cutting a release (`pubrel prepare`) drives `pub` 0.1 to 0.7 (0.6.1 is the
+latest released; 0.7 is admitted ahead of its release) to
 build and publish the package publet, which signs it. That happens on the
 machine of whoever cuts it:
 

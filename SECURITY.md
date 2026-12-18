@@ -107,6 +107,15 @@ runs:**
   which `check` reads and verifies on a release pull request, are covered
   by the Gherkin suite and unit tests, and not fuzzed.
 
+**How a release is cut:** by hand with `pubrel prepare` from `main`, or
+from a label. A pull request labelled `release-pubrel` merges, CI passes on
+`main`, and the `label-release` job (pubrules' `release.yml`, pinned by
+tag) runs `pubrel ready` and comments the plan on the pull request. It
+holds no secret. Once a member of package-release-squad approves the
+`release-pubrel` environment, the convergence engine checks the approver
+and cuts the release in a Job of its own, signed with that approver's key.
+Either way, `check` and `tag` verify the release as above.
+
 **In the package:** [`SUPPLY-CHAIN.md`](SUPPLY-CHAIN.md) lists every crate
 pubrel builds, for any target, whether it runs code at build time, and how
 it is vouched for. It is generated, and CI fails if it is stale.
