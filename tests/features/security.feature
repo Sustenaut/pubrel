@@ -55,9 +55,21 @@ Feature: A release carries a signed record of its security checks
     Then it fails
     And stderr mentions "has no valid signature by"
 
+  Scenario: A release cut without its declared checks fails check, though an earlier release passed them
+    Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And it is released again with "fixed" "one"
+    And release.json declares no security checks
+    When a branch records "fixed" "two" and is released
+    And release.json now declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And main gets the same release.json
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "declares security checks, but the release of demo records none"
+
   Scenario: A release cut without its declared checks fails check
     When a branch records "fixed" "an overflow" and is released
     And release.json now declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
+    And main gets the same release.json
     And I run "pubrel check origin/main"
     Then it fails
     And stderr mentions "declares security checks, but the release of demo records none"
@@ -110,6 +122,7 @@ Feature: A release carries a signed record of its security checks
     And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
     When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
     And release.json enrols that key for "mona" instead
+    And main gets the same release.json
     And I run "pubrel check origin/main"
     Then it fails
     And stderr mentions "approved by octo-cat, and release.json enrols no key for octo-cat"
@@ -139,6 +152,7 @@ Feature: A release carries a signed record of its security checks
     And the unreleased changes "fixed" pushed to main
     When I run "pubrel prepare"
     And release.json requires an approver
+    And main gets the same release.json
     And I run "pubrel check origin/main"
     Then it fails
     And stderr mentions "records no approver; cut it with `pubrel prepare --approved-by LOGIN`"
@@ -151,6 +165,34 @@ Feature: A release carries a signed record of its security checks
     When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
     And I run "pubrel check origin/main"
     Then it succeeds
+
+  Scenario: An approved release whose approval record lost its signature fails check
+    Given release.json enrols its key for "octo-cat"
+    And the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
+    When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
+    And the security record's signatures are removed
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "has no valid signature by"
+
+  Scenario: A release pull request may not change release.json
+    Given release.json enrols its key for "octo-cat"
+    And release.json requires an approver
+    And the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
+    When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
+    And release.json enrols that key for "mona" instead
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "a release pull request may not change release.json"
+
+  Scenario: require-approver is true or false, nothing else
+    Given release.json enrols its key for "octo-cat"
+    And release.json sets require-approver to the JSON "true"
+    When I run "pubrel next"
+    Then it fails
+    And stderr mentions "demo: `require-approver` at the top of release.json must be true or false, not \"true\""
 
   Scenario: A release cut on a laptop records no approval
     Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"

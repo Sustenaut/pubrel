@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "check refuses a release pull request that changes release.json: keys, require-approver and security checks come from the base"
+}

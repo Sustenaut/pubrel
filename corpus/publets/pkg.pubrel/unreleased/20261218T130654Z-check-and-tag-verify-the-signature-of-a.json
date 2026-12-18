@@ -1,0 +1,4 @@
+{
+  "category": "security",
+  "change": "check and tag verify the signature of a release's security claim whenever it records one, not only when release.json declares checks"
+}

@@ -453,7 +453,13 @@ fn check(base: &str) -> Result<(), String> {
     };
 
     // A release pull request releases one or more packages and changes
-    // nothing else, so each release is checked and nothing more.
+    // nothing else, so each release is checked and nothing more. Who may
+    // sign it, whose approval it needs and which checks it records come
+    // from release.json, so it must be the base's: a release cannot loosen
+    // the rules it is checked by.
+    if all.iter().any(|cfg| releases_here(cfg, base)) {
+        same_release_json(&root, base)?;
+    }
     let mut released = Vec::new();
     for cfg in &all {
         if let Some(published) = check_release(cfg, base)? {
@@ -507,6 +513,30 @@ fn check(base: &str) -> Result<(), String> {
     }
 }
 
+/// Whether this branch changes `cfg`'s published identity from `base`'s:
+/// whether it is a release of `cfg`.
+fn releases_here(cfg: &Config, base: &str) -> bool {
+    let slug = format!("{}#identity", cfg.package);
+    record::locked(at(cfg, base, &cfg.lock_rel()).as_deref(), &slug)
+        != record::locked(lock_text(cfg).as_deref(), &slug)
+}
+
+/// Refuse a release whose `release.json` is not the base's, byte for byte.
+fn same_release_json(root: &Path, base: &str) -> Result<(), String> {
+    let now = std::fs::read_to_string(root.join("release.json"))
+        .map_err(|e| format!("release.json: {e}"))?;
+    let then = run("git", &["show", &format!("{base}:release.json")], root).ok();
+    if then.as_deref() == Some(now.as_str()) {
+        Ok(())
+    } else {
+        Err(format!(
+            "a release pull request may not change release.json: the keys, the approver \
+             it needs and the checks it records are read from {base}'s release.json. Change \
+             release.json in a pull request of its own, then prepare the release again"
+        ))
+    }
+}
+
 /// How many changes this branch records that `base` does not: a file of
 /// the unreleased directory `base` lacks, or a row of the pubrel 0.5
 /// `unreleased.json` it lacks.
@@ -550,13 +580,18 @@ fn check_api(cfg: &Config, categories: &[&str]) -> Result<Option<String>, String
 }
 
 /// The claims a release of `cfg` must carry, signed: its identity, its
-/// changes, and -- when release.json declares security checks -- the record
-/// of them. Its summary must be signed too, when it has one: the lock keeps
+/// changes, and its security claim -- required when release.json declares
+/// security checks, and checked whenever the lock records one for this
+/// release. Its summary must be signed too, when it has one: the lock keeps
 /// the last summary after a release without one, and that summary belongs
 /// to an earlier release, signed when that one was.
 fn record_parts(cfg: &Config, lock: Option<&str>) -> Vec<&'static str> {
     let mut parts = vec!["identity", "release"];
-    if !cfg.security.is_empty() {
+    // A release records its security claim when release.json declares
+    // checks or someone approved it; whichever it is, the release's own is
+    // checked like the rest, as it names the approver whose keys must have
+    // signed.
+    if !cfg.security.is_empty() || record::current_security(cfg, lock).is_some() {
         parts.push("security");
     }
     let summary = record::locked(lock, &format!("{}#summary", cfg.package));
@@ -568,6 +603,19 @@ fn record_parts(cfg: &Config, lock: Option<&str>) -> Vec<&'static str> {
         parts.push("summary");
     }
     parts
+}
+
+/// The claim the lock records as `cfg`'s `part` of the release it
+/// publishes. A security claim must be that release's own: the lock keeps
+/// an earlier release's after a release cut without one, and that claim
+/// says nothing of this release.
+fn part_cid(cfg: &Config, lock: Option<&str>, part: &str) -> Result<String, String> {
+    if part == "security" {
+        record::current_security(cfg, lock)
+    } else {
+        record::locked(lock, &format!("{}#{part}", cfg.package))
+    }
+    .ok_or_else(|| missing_part(cfg, part))
 }
 
 fn missing_part(cfg: &Config, part: &str) -> String {
@@ -614,8 +662,7 @@ fn check_release(cfg: &Config, base: &str) -> Result<Option<Version>, String> {
         approved_by: approver.as_deref(),
     };
     for part in record_parts(cfg, now_lock.as_deref()) {
-        let cid = record::locked(now_lock.as_deref(), &format!("{}#{part}", cfg.package))
-            .ok_or_else(|| missing_part(cfg, part))?;
+        let cid = part_cid(cfg, now_lock.as_deref(), part)?;
         published::require_signed(cfg, &cid, &signing)?;
     }
     // The release's own records name the commit it was cut from; any other
@@ -1344,7 +1391,7 @@ fn exported_cleanly(cfg: &Config, head: &str) -> Result<(), String> {
     let mut own = Vec::new();
     for part in record_parts(cfg, lock.as_deref()) {
         let slug = format!("{}#{part}", cfg.package);
-        let cid = record::locked(lock.as_deref(), &slug).ok_or_else(|| missing_part(cfg, part))?;
+        let cid = part_cid(cfg, lock.as_deref(), part)?;
         own.push(cid.clone());
         if !published::held(cfg, &cid) {
             return Err(format!(
@@ -1542,8 +1589,7 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
         approved_by: approver.as_deref(),
     };
     for part in record_parts(cfg, lock.as_deref()) {
-        let cid = record::locked(lock.as_deref(), &format!("{}#{part}", cfg.package))
-            .ok_or_else(|| missing_part(cfg, part))?;
+        let cid = part_cid(cfg, lock.as_deref(), part)?;
         published::require_signed(cfg, &cid, &signing)?;
     }
     let annotation = format!(

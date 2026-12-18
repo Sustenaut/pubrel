@@ -282,12 +282,17 @@ keys enrolled for that login count: a release signed by one person's key
 cannot claim another's approval. A record that names more than one approver
 is refused. A release cut without `--approved-by` names none, and any
 enrolled key counts for it. Set `"require-approver": true` to refuse such a
-release. That does not stop a cut on a laptop that passes `--approved-by`
-with the login whose key the corpus signs as: nothing asks GitHub whether
-that approval happened. Then `prepare`
-refuses to cut a release without `--approved-by`, and `check` and `tag`
-refuse a release whose security record names no approver. It needs `keys`,
-and is shared at the top like them, or set per package. Once `keys` exists it is the whole trust set: a
+release: `prepare` then refuses to cut without `--approved-by`, and `check`
+and `tag` refuse a release whose security claim names no approver. It must
+be `true` or `false` (a misspelt field name is ignored, like any field
+pubrel does not know), and it needs `keys`. Set at the top, it applies to
+every package, and no package may set it `false`. A package may set it
+`true` on its own. It does not stop a cut on a laptop that passes
+`--approved-by` with the login whose key the corpus signs as: nothing asks
+GitHub whether that approval happened. The security claim that names the
+approver must itself be signed, like the identity and release claims.
+
+Once `keys` exists it is the whole trust set: a
 `key` beside it must be one a login enrols, or `release.json` is refused,
 and it keeps only its other jobs (the corpus's author on a laptop). `prepare --approved-by
 LOGIN` refuses, before anything changes, when `release.json` enrols keys
@@ -296,6 +301,12 @@ enrolled for that login. `pubrel signer LOGIN` prints the login's one
 ML-DSA-87 key, which the cut Job signs as. A key joins `keys` only through
 a reviewed pull request: that change is the record of who may sign the
 package's releases. `keys` is shared at the top like `key`, or set per package.
+
+A release pull request may not change `release.json`. `check` refuses one
+that does, since the keys, the approver it needs and the checks it records
+come from `release.json`, and a release must not loosen the rules it is
+checked by. Change `release.json` in a pull request of its own, then
+prepare the release. `tag`, which runs on main, reads main's.
 
 A repository that releases more than one package lists them under
 `packages`. `corpus` and `key` at the top are shared:
