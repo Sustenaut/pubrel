@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The changelog and a release's GitHub notes read only the package's own release lineage: the release claim the corpus lock records and those it supersedes. Each release shows the security record that depends on its own identity claim, so records of another attempt at a release that the corpus also holds no longer appear as a release or lend it their security checks; two security records for one release are refused."
+}
