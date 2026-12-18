@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "check and tag refuse a release whose security record names more than one approver"
+}

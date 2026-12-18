@@ -582,6 +582,21 @@ fn missing_part(cfg: &Config, part: &str) -> String {
     }
 }
 
+/// Who approved the release the lock records: its security claim's one
+/// `approved_by`. Refused when it names several, or none while
+/// `release.json` sets `require-approver`.
+fn approver_of(cfg: &Config, lock: Option<&str>) -> Result<Option<String>, String> {
+    let approver = record::approved_by(cfg, lock)?;
+    if cfg.require_approver && approver.is_none() {
+        return Err(format!(
+            "release.json sets `require-approver`, but the release of {} records no \
+             approver; cut it with `pubrel prepare --approved-by LOGIN`",
+            cfg.name
+        ));
+    }
+    Ok(approver)
+}
+
 /// If this branch releases `cfg`, check the release and return its version:
 /// signed by the package's key, exactly the bump its changes require, with
 /// the manifest saying so and nothing left unreleased.
@@ -594,7 +609,7 @@ fn check_release(cfg: &Config, base: &str) -> Result<Option<Version>, String> {
     if now_identity == base_identity {
         return Ok(None);
     }
-    let approver = record::approved_by(cfg, now_lock.as_deref());
+    let approver = approver_of(cfg, now_lock.as_deref())?;
     let signing = published::Signing {
         approved_by: approver.as_deref(),
     };
@@ -1077,6 +1092,25 @@ fn approver_signs(cfg: &Config, login: &str) -> Result<(), String> {
     }
 }
 
+/// Whether `approval` may cut each of `cuts`: an approver's key must be the
+/// corpus's author (see `approver_signs`), and a package that sets
+/// `require-approver` needs an approver.
+fn approval_fits(cuts: &[Cut], approval: &security::Approval) -> Result<(), String> {
+    if let Some(given) = &approval.given {
+        return cuts
+            .iter()
+            .try_for_each(|cut| approver_signs(&cut.cfg, &given.by));
+    }
+    match cuts.iter().find(|c| c.cfg.require_approver) {
+        Some(cut) => Err(format!(
+            "release.json sets `require-approver` for {}, so a release needs \
+             `--approved-by LOGIN`",
+            cut.cfg.name
+        )),
+        None => Ok(()),
+    }
+}
+
 /// Cut the release in the prepare's worktree `tree`, detached at `base`:
 /// the plan from main's tree, the release branch (refused if this clone
 /// already has it), with `open_pr` its claim on `origin`, the checks, each
@@ -1108,11 +1142,7 @@ fn cut_in(
         }
         println!("cutting the plan approved, {approved}");
     }
-    if let Some(given) = &approval.given {
-        for cut in &cuts {
-            approver_signs(&cut.cfg, &given.by)?;
-        }
-    }
+    approval_fits(&cuts, approval)?;
     let tags: Vec<String> = cuts.iter().map(|c| c.cfg.git_tag(&c.release)).collect();
     let branch = format!("release/{}", tags.join("+"));
     unfinished::refuse_existing(root, &branch)?;
@@ -1507,7 +1537,7 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
         record::locked(lock.as_deref(), &format!("{}#identity", cfg.package)).unwrap_or_default();
     let release =
         record::locked(lock.as_deref(), &format!("{}#release", cfg.package)).unwrap_or_default();
-    let approver = record::approved_by(cfg, lock.as_deref());
+    let approver = approver_of(cfg, lock.as_deref())?;
     let signing = published::Signing {
         approved_by: approver.as_deref(),
     };

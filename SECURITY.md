@@ -48,8 +48,10 @@ only to name the key that succeeded the signer when it refuses one.
 
 When `release.json` enrols `keys` and a release's security claim names who
 approved it (`approved_by`), `check` and `tag` count only a signature by a
-key enrolled for that login. A release cut on a laptop records no approver,
-and any enrolled key counts for it.
+key enrolled for that login, and refuse a claim that names more than one.
+A release cut on a laptop records no approver, and any enrolled key counts
+for it, unless `release.json` sets `"require-approver": true`: then
+`prepare`, `check` and `tag` refuse a release that names no approver.
 
 `pubrel prepare` runs the commands that `release.json`'s `security` section
 declares, with `sh -c`, on the machine of whoever cuts the release. Treat

@@ -249,6 +249,16 @@ verify only the release being cut, which comes after the rotation, so a
 signature by the retired key does not count, and the refusal names the key
 that succeeded it. Releases already published are not checked again.
 
+`tag` runs on main after a release merges, and checks the release against
+the `release.json` main has then. So merge a change that removes or rotates
+a key only when no merged release is still waiting for its tag; otherwise
+`tag` refuses that release, as one signed by a key `release.json` no longer
+trusts. To recover, put the key back by pull request, let `tag` run, and
+remove it again. A package without `semver-checks` may instead leave that
+version untagged and cut the next release with a key `release.json`
+trusts. A package with `semver-checks` cannot: its next release's API is
+checked against the last release's tag, so it needs the first way.
+
 ### Keys enrolled by login
 
 A release approved in CI is signed with the approver's own key, which the
@@ -267,8 +277,17 @@ succession.
 a key that is reached only because an enrolled one rotates from it (see
 above). A key still enrolled counts even after its succession, so dropping
 it from `keys` is what ends its authority over new releases. When the
-release's security record names who approved it (`approved_by`), only the keys enrolled for that login count: a
-release signed by one person's key cannot claim another's approval. Once `keys` exists it is the whole trust set: a
+release's security record names who approved it (`approved_by`), only the
+keys enrolled for that login count: a release signed by one person's key
+cannot claim another's approval. A record that names more than one approver
+is refused. A release cut without `--approved-by` names none, and any
+enrolled key counts for it. Set `"require-approver": true` to refuse such a
+release. That does not stop a cut on a laptop that passes `--approved-by`
+with the login whose key the corpus signs as: nothing asks GitHub whether
+that approval happened. Then `prepare`
+refuses to cut a release without `--approved-by`, and `check` and `tag`
+refuse a release whose security record names no approver. It needs `keys`,
+and is shared at the top like them, or set per package. Once `keys` exists it is the whole trust set: a
 `key` beside it must be one a login enrols, or `release.json` is refused,
 and it keeps only its other jobs (the corpus's author on a laptop). `prepare --approved-by
 LOGIN` refuses, before anything changes, when `release.json` enrols keys
