@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "drives pub 0.7 too (>=0.1.0, <0.8.0): pub 0.7.0 changes only its command line (pub* exit codes, a one-line pub --version), and the suite passes against it"
+}
