@@ -104,6 +104,16 @@ Feature: A release carries a signed record of its security checks
     Then it succeeds
     And the published security record lists the approval "approved_by" as "Octo-Cat"
 
+  Scenario: A release approved by one login and signed by another's key fails check
+    Given release.json enrols its key for "octo-cat"
+    And the unreleased changes "fixed" pushed to main
+    And the plan pubrel ready prints is approved, its SHA-256 and commit set in the environment
+    When I run "pubrel prepare --approved-by octo-cat --approval https://github.com/o/r/pull/7"
+    And release.json enrols that key for "mona" instead
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "approved by octo-cat, and release.json enrols no key for octo-cat"
+
   Scenario: An approver whose key is not the corpus's author stops the release
     Given release.json enrols its key for "mona"
     And the unreleased changes "fixed" pushed to main

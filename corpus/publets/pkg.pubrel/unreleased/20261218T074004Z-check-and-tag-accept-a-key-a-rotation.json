@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "check and tag accept a key a rotation retired only on releases older than its successor's first, and, once release.json enrols keys, only the approver's keys on a release that names its approver"
+}
