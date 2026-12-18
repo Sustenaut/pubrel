@@ -15,7 +15,6 @@ use publet_core::{Cid, Object, SigAlg};
 use serde_json::{Map, Value, json};
 
 use crate::record::Config;
-use crate::version::Version;
 
 /// The purpose `pub` signs what it publishes for.
 const PURPOSE: &str = "authored";
@@ -265,14 +264,10 @@ fn key_chain(cfg: &Config, key_cid: &str) -> Result<Vec<(String, PublicKey)>, St
     Ok(chain)
 }
 
-/// What a release record is checked as: the version it releases, and who
-/// approved it, when its security claim records an approval.
+/// What a release record is checked against: who approved it, when its
+/// security claim records an approval.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Signing<'a> {
-    /// The version the record belongs to. A key a rotation retired signs
-    /// only records of a version older than a release its successor signed.
-    /// `None` (no version known) trusts no retired key.
-    pub version: Option<&'a Version>,
     /// The GitHub login the release's security claim names as `approved_by`.
     /// When `release.json` enrols `keys`, only that login's keys count.
     pub approved_by: Option<&'a str>,
@@ -298,46 +293,21 @@ fn trusted_for(cfg: &Config, cid: &str, at: &Signing) -> Result<Vec<String>, Str
     }
 }
 
-/// Whether a key that a rotation retired -- `chain[retired]`, reached from
-/// `chain[0]` through the keys before it -- still speaks for a record of
-/// `version`: only when a release of a later version is signed by one of
-/// the keys that succeeded it. Its authority ends where the history shows
-/// its successor at work, by the order of versions, never by a date; the
-/// release being cut is the newest, so a retired key never signs it.
-fn before_succession(
-    cfg: &Config,
-    chain: &[(String, PublicKey)],
-    retired: usize,
-    version: Option<&Version>,
-) -> Result<bool, String> {
-    let Some(version) = version else {
-        return Ok(false);
-    };
-    for later in crate::record::releases(cfg)
-        .iter()
-        .filter(|r| r.version > *version)
-    {
-        for (key, public) in &chain[..retired] {
-            if signed_by(cfg, key, public, &later.cid, PURPOSE)? {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
-}
-
 /// Check `cid` carries a valid signature by a key `release.json` trusts --
-/// one it enrols under `keys`, or, when it enrols none, the `key` it names --
-/// or by a key one of them rotates from, for a record from before that
-/// rotation.
+/// one it enrols under `keys`, or, when it enrols none, the `key` it names.
 ///
 /// A key is trusted because the repository names it: a change to it is a
 /// change to `release.json`, reviewed like any other. Its public key is
 /// read from its own `key` object, whose identifier is checked like every
-/// other object's. A rotated key carries the trust back along its chain
-/// (see `key_chain`), but only to records of a version older than a
-/// release its successor signed (see `before_succession`): a key dropped
-/// from `release.json` after its succession signs nothing new.
+/// other object's.
+///
+/// A key a rotation retired (see `key_chain`) never counts. `check` and
+/// `tag` verify only the release being cut, which is newer than any
+/// rotation `release.json` already records, so a retired key has no
+/// release here to speak for, and a key dropped from `release.json` after
+/// its succession signs nothing. Nothing the branch under check adds --
+/// such as a copied, later release its successor signed -- changes that.
+/// The chain is still walked, to say so when a retired key is the signer.
 ///
 /// When `release.json` enrols `keys` and the release names who approved it
 /// (`at.approved_by`), only the keys enrolled for that login count, so a
@@ -363,7 +333,6 @@ pub fn require_signed(cfg: &Config, cid: &str, at: &Signing) -> Result<(), Strin
         );
         return Ok(());
     }
-    let mut rotations = 0;
     let mut retired = Vec::new();
     for key_cid in &trusted {
         let chain = key_chain(cfg, key_cid).map_err(|e| format!("the release key: {e}"))?;
@@ -371,24 +340,18 @@ pub fn require_signed(cfg: &Config, cid: &str, at: &Signing) -> Result<(), Strin
             if !signed_by(cfg, key, public, cid, PURPOSE)? {
                 continue;
             }
-            if position == 0 || before_succession(cfg, &chain, position, at.version)? {
+            if position == 0 {
                 return Ok(());
             }
             retired.push(format!("{key}, which {} succeeded", chain[position - 1].0));
         }
-        rotations += chain.len() - 1;
     }
     if let Some(first) = retired.first() {
         return Err(format!(
-            "{cid} is signed only by {first}: a key a rotation retired signs only records \
-             older than a release its successor signed"
+            "{cid} is signed only by {first}: a key a rotation retired signs no new \
+             release"
         ));
     }
-    let rotated = if rotations > 0 {
-        format!(", or by a key it rotates from ({rotations} checked)")
-    } else {
-        String::new()
-    };
     let named = match (trusted.as_slice(), at.approved_by) {
         (all, Some(login)) if !cfg.keys.is_empty() => format!(
             "a key release.json enrols for {login}, who approved it ({})",
@@ -401,7 +364,7 @@ pub fn require_signed(cfg: &Config, cid: &str, at: &Signing) -> Result<(), Strin
             all.join(", ")
         ),
     };
-    Err(format!("{cid} has no valid signature by {named}{rotated}"))
+    Err(format!("{cid} has no valid signature by {named}"))
 }
 
 /// The one ML-DSA-87 key `release.json` enrols for `login`: the key a
@@ -555,11 +518,12 @@ mod tests {
     }
 
     // covers: published::require_signed
-    // A release signed before a rotation still verifies once release.json
-    // names the new key, but only when both keys signed the rotation and
-    // the history shows the new key signing a later release.
+    // A release signed by a key the release key rotates from is refused:
+    // as "no valid signature" while the rotation is not signed by both keys,
+    // and as a retired key's once it is. A later release by the new key,
+    // copied into the corpus, does not bring the old key back.
     #[test]
-    fn a_release_signed_by_a_rotated_from_key_verifies() {
+    fn a_release_signed_by_a_retired_key_is_refused() {
         let (old_bytes, old_secret) = key_bytes(1, None);
         let old = Cid::of(&old_bytes, HashAlg::Sha2_256);
         let (new_bytes, new_secret) = key_bytes(2, Some(&old));
@@ -567,24 +531,15 @@ mod tests {
         let (_dir, cfg) = corpus(&new);
         put(&cfg, &old_bytes);
         put(&cfg, &new_bytes);
-        let record = Object::builder("claim.prose", &old.to_string())
-            .created("2026-10-12T00:00:00Z")
-            .field("content", V::Text("demo 0.1.0 is released.".into()))
-            .build()
-            .unwrap();
-        let record_cid = put(&cfg, &record);
-        put(
-            &cfg,
-            &sig_bytes(&old, &old_secret, "authored", &record_cid, &record),
-        );
-        let cid = record_cid.to_string();
+        let cid = release_by(&cfg, SigAlg::Ed25519, &old, &old_secret, "0.2.1").to_string();
+        let none = Signing::default();
 
         // The new key alone signed the rotation: the chain stops.
         put(
             &cfg,
             &sig_bytes(&new, &new_secret, "rotation", &new, &new_bytes),
         );
-        let refused = require_signed(&cfg, &cid, &Signing::default()).unwrap_err();
+        let refused = require_signed(&cfg, &cid, &none).unwrap_err();
         assert!(refused.contains("no valid signature"), "{refused}");
 
         // A signature by the old key for another purpose is not consent.
@@ -592,66 +547,23 @@ mod tests {
             &cfg,
             &sig_bytes(&old, &old_secret, "authored", &new, &new_bytes),
         );
-        assert!(require_signed(&cfg, &cid, &Signing::default()).is_err());
+        let refused = require_signed(&cfg, &cid, &none).unwrap_err();
+        assert!(refused.contains("no valid signature"), "{refused}");
 
+        // Both signed it: the old key is retired, and says so.
         put(
             &cfg,
             &sig_bytes(&old, &old_secret, "rotation", &new, &new_bytes),
         );
-        // Both signed it, but nothing in the history shows the new key at
-        // work after 0.1.0, so the old key's 0.1.0 does not count yet.
-        let v010 = Version::new(0, 1, 0);
-        let retired = require_signed(&cfg, &cid, &as_of(&v010)).unwrap_err();
-        assert!(retired.contains("a key a rotation retired"), "{retired}");
-
-        // Once the new key signed 0.2.0, the old key's 0.1.0 verifies.
-        release_by(&cfg, SigAlg::Ed25519, &new, &new_secret, "0.2.0");
-        assert_eq!(require_signed(&cfg, &cid, &as_of(&v010)), Ok(()));
-    }
-
-    // covers: published::require_signed, published::before_succession
-    // A key a rotation retired signs nothing after its successor's first
-    // release: a 0.3.0 by the old key, after the new key's 0.2.0, is
-    // refused, and so is one of a version the history cannot place.
-    #[test]
-    fn a_retired_key_signing_after_the_rotation_is_refused() {
-        let (old_bytes, old_secret) = key_bytes(31, None);
-        let old = Cid::of(&old_bytes, HashAlg::Sha2_256);
-        let (new_bytes, new_secret) = key_bytes_with(SigAlg::MlDsa87, 32, Some(&old));
-        let new = Cid::of(&new_bytes, HashAlg::Sha2_256);
-        let (_dir, cfg) = enrolling(&format!(r#"{{"octo-cat": ["{new}"]}}"#));
-        put(&cfg, &old_bytes);
-        put(&cfg, &new_bytes);
-        put(
-            &cfg,
-            &sig_bytes_with(
-                SigAlg::MlDsa87,
-                &new,
-                &new_secret,
-                "rotation",
-                &new,
-                &new_bytes,
-            ),
-        );
-        put(
-            &cfg,
-            &sig_bytes(&old, &old_secret, "rotation", &new, &new_bytes),
-        );
-        let v010 = release_by(&cfg, SigAlg::Ed25519, &old, &old_secret, "0.1.0");
-        release_by(&cfg, SigAlg::MlDsa87, &new, &new_secret, "0.2.0");
-        let v030 = release_by(&cfg, SigAlg::Ed25519, &old, &old_secret, "0.3.0");
-
-        let (one, three) = (Version::new(0, 1, 0), Version::new(0, 3, 0));
-        assert_eq!(
-            require_signed(&cfg, &v010.to_string(), &as_of(&one)),
-            Ok(())
-        );
-        let refused = require_signed(&cfg, &v030.to_string(), &as_of(&three)).unwrap_err();
+        let retired = require_signed(&cfg, &cid, &none).unwrap_err();
         assert!(
-            refused.contains(&format!("signed only by {old}, which {new} succeeded")),
-            "{refused}"
+            retired.contains(&format!("signed only by {old}, which {new} succeeded")),
+            "{retired}"
         );
-        assert!(require_signed(&cfg, &v010.to_string(), &Signing::default()).is_err());
+
+        // A later release the new key signed, copied in, changes nothing.
+        release_by(&cfg, SigAlg::Ed25519, &new, &new_secret, "0.3.0");
+        assert!(require_signed(&cfg, &cid, &none).is_err());
     }
 
     // covers: published::require_signed, published::trusted_for
@@ -669,9 +581,7 @@ mod tests {
         put(&cfg, &a_bytes);
         put(&cfg, &b_bytes);
         let by_a = release_by(&cfg, SigAlg::MlDsa87, &a, &a_secret, "0.1.0").to_string();
-        let v = Version::new(0, 1, 0);
         let approved = |login| Signing {
-            version: Some(&v),
             approved_by: Some(login),
         };
 
@@ -743,11 +653,11 @@ mod tests {
 
     // covers: published::require_signed
     // The succession a package's key makes: an ML-DSA-87 key that rotates
-    // from the legacy Ed25519 one, both signing the rotation. Releases the
-    // Ed25519 key signed before the new key's first still verify once
-    // release.json names the new key.
+    // from the legacy Ed25519 one, both signing the rotation. Once
+    // release.json names the new key, a release needs its signature: the
+    // Ed25519 key's is refused, and the ML-DSA-87 key's verifies.
     #[test]
-    fn a_legacy_ed25519_release_verifies_after_succession_to_mldsa87() {
+    fn after_succession_to_mldsa87_a_release_needs_the_new_key() {
         let (old_bytes, old_secret) = key_bytes(6, None);
         let old = Cid::of(&old_bytes, HashAlg::Sha2_256);
         let (new_bytes, new_secret) = key_bytes_with(SigAlg::MlDsa87, 7, Some(&old));
@@ -755,19 +665,6 @@ mod tests {
         let (_dir, cfg) = corpus(&new);
         put(&cfg, &old_bytes);
         put(&cfg, &new_bytes);
-        let record = Object::builder("claim.prose", &old.to_string())
-            .created("2026-10-12T00:00:00Z")
-            .field("content", V::Text("demo 0.1.0 is released.".into()))
-            .build()
-            .unwrap();
-        let record_cid = put(&cfg, &record);
-        put(
-            &cfg,
-            &sig_bytes(&old, &old_secret, "authored", &record_cid, &record),
-        );
-        let cid = record_cid.to_string();
-        assert!(require_signed(&cfg, &cid, &Signing::default()).is_err());
-
         put(
             &cfg,
             &sig_bytes_with(
@@ -783,14 +680,17 @@ mod tests {
             &cfg,
             &sig_bytes(&old, &old_secret, "rotation", &new, &new_bytes),
         );
-        release_by(&cfg, SigAlg::MlDsa87, &new, &new_secret, "0.2.0");
-        let v010 = Version::new(0, 1, 0);
-        assert_eq!(require_signed(&cfg, &cid, &as_of(&v010)), Ok(()));
+        let none = Signing::default();
+        let by_old = release_by(&cfg, SigAlg::Ed25519, &old, &old_secret, "0.1.0");
+        let retired = require_signed(&cfg, &by_old.to_string(), &none).unwrap_err();
+        assert!(retired.contains("a key a rotation retired"), "{retired}");
+        let by_new = release_by(&cfg, SigAlg::MlDsa87, &new, &new_secret, "0.1.1");
+        assert_eq!(require_signed(&cfg, &by_new.to_string(), &none), Ok(()));
     }
 
     // covers: published::require_signed
     // A record signed by a key the release key does not rotate from is
-    // refused, and says how many rotations it followed.
+    // refused, and names the key it was checked against.
     #[test]
     fn a_key_outside_the_chain_is_refused() {
         let (stranger_bytes, stranger_secret) = key_bytes(3, None);
@@ -854,14 +754,6 @@ mod tests {
             &sig_bytes_with(alg, key, secret, "authored", &cid, &record),
         );
         cid
-    }
-
-    /// Checked as a record of `version`, with no approver.
-    fn as_of(version: &Version) -> Signing<'_> {
-        Signing {
-            version: Some(version),
-            approved_by: None,
-        }
     }
 
     /// A claim authored by `author`, put in the corpus: its identifier and bytes.

@@ -594,10 +594,8 @@ fn check_release(cfg: &Config, base: &str) -> Result<Option<Version>, String> {
     if now_identity == base_identity {
         return Ok(None);
     }
-    let version = record::published_version(cfg, now_lock.as_deref())?;
     let approver = record::approved_by(cfg, now_lock.as_deref());
     let signing = published::Signing {
-        version: version.as_ref(),
         approved_by: approver.as_deref(),
     };
     for part in record_parts(cfg, now_lock.as_deref()) {
@@ -1511,7 +1509,6 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
         record::locked(lock.as_deref(), &format!("{}#release", cfg.package)).unwrap_or_default();
     let approver = record::approved_by(cfg, lock.as_deref());
     let signing = published::Signing {
-        version: Some(&version),
         approved_by: approver.as_deref(),
     };
     for part in record_parts(cfg, lock.as_deref()) {

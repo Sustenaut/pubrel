@@ -244,13 +244,10 @@ or `keys` they warn and do not check signatures.
 A key is replaced by rotating it (`pub sign --rotate`, publet spec Section
 10.5): a new key object names the old one in `rotates`, and both keys sign
 it for the purpose `rotation`. `release.json` then names the new key, and
-`check` and `tag` also accept a signature by a key it rotates from, through
-a chain of such rotations, but only on a record of a version older than a
-release the newer key signed: the old key's releases before the rotation
-still verify, and nothing it signs after it does. The order is the order of
-versions in the package publet's history, never a date, and the release
-being cut is always the newest, so a retired key cannot sign it. A rotation
-that only one key signed is not followed.
+every release from then on must carry its signature. `check` and `tag`
+verify only the release being cut, which comes after the rotation, so a
+signature by the retired key does not count, and the refusal names the key
+that succeeded it. Releases already published are not checked again.
 
 ### Keys enrolled by login
 
@@ -266,10 +263,9 @@ succession.
 { "keys": { "octo-cat": ["pub:sha2-256:…laptop", "pub:sha2-384:…kms"] } }
 ```
 
-`check` and `tag` accept a release signed by any enrolled key, or by a key
-one of them rotates from on a release older than its successor's first (see
-above), so dropping a key from `keys` after its succession ends its
-authority over new releases. When the release's security record names who
+`check` and `tag` accept a release signed by any enrolled key, and never by
+a key one of them rotates from (see above), so dropping a key from `keys`
+after its succession ends its authority over new releases. When the release's security record names who
 approved it (`approved_by`), only the keys enrolled for that login count: a
 release signed by one person's key cannot claim another's approval. Once `keys` exists it is the whole trust set: a
 `key` beside it must be one a login enrols, or `release.json` is refused,
