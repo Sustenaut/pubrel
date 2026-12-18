@@ -73,6 +73,97 @@ pub fn refuse_existing(root: &Path, branch: &str) -> Result<(), String> {
     ))
 }
 
+/// The longest ref GitHub accepts, in bytes, `refs/heads/` included.
+const MAX_REF: usize = 255;
+
+/// The branch a release of `tags` is cut on: `release/<tag>[+<tag>...]`,
+/// or, when that is longer than a ref may be, `release/<first>+<n>-more-<hash>`,
+/// where `<n>` counts the other tags (`release/<n>-more-<hash>`, counting
+/// them all, when the first tag alone is too long) and `<hash>` is the first twelve hex
+/// digits of the SHA-256 of the full name, so two different releases never
+/// share a branch. The commit on a shortened branch names every tag
+/// ([`release_tags`]).
+#[must_use]
+pub fn release_branch(tags: &[String]) -> String {
+    let joined = tags.join("+");
+    let full = format!("release/{joined}");
+    if "refs/heads/".len() + full.len() <= MAX_REF {
+        return full;
+    }
+    let digest = publet_core::HashAlg::Sha2_256.digest(full.as_bytes());
+    let hash = digest.iter().take(6).fold(String::new(), |mut hex, byte| {
+        use std::fmt::Write as _;
+        let _ = write!(hex, "{byte:02x}");
+        hex
+    });
+    let first = tags.first().map_or("", String::as_str);
+    let short = format!(
+        "release/{first}+{}-more-{hash}",
+        tags.len().saturating_sub(1)
+    );
+    if "refs/heads/".len() + short.len() <= MAX_REF {
+        return short;
+    }
+    // Even the first tag is too long to name: name none.
+    format!("release/{}-more-{hash}", tags.len())
+}
+
+/// The longest pull request title GitHub accepts, in characters.
+const MAX_TITLE: usize = 256;
+
+/// A release pull request's title: `Release <tag>, <tag>...`, or
+/// `Release <first> and <n> more` when that is longer than GitHub allows.
+#[must_use]
+pub fn release_title(tags: &[String]) -> String {
+    let full = format!("Release {}", tags.join(", "));
+    if full.chars().count() <= MAX_TITLE {
+        return full;
+    }
+    let first = tags.first().map_or("", String::as_str);
+    format!("Release {first} and {} more", tags.len().saturating_sub(1))
+}
+
+/// The line a release's commits carry naming every tag it releases, so a
+/// shortened branch name ([`release_branch`]) still says what it releases.
+const TAGS_LINE: &str = "Release tags: ";
+
+/// The `Release tags:` line for `tags`.
+#[must_use]
+pub fn tags_line(tags: &[String]) -> String {
+    format!("{TAGS_LINE}{}", tags.join(" "))
+}
+
+/// Whether the last `+` part of a release branch's name is the
+/// `<n>-more-<hash>` of a shortened name.
+fn shortened(carried: &str) -> bool {
+    let last = carried.rsplit('+').next().unwrap_or_default();
+    let Some((count, hash)) = last.split_once("-more-") else {
+        return false;
+    };
+    !count.is_empty()
+        && count.bytes().all(|b| b.is_ascii_digit())
+        && hash.len() == 12
+        && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Every tag a release branch releases: the tags its name carries, or, for
+/// a shortened name, those its tip commit's `Release tags:` line names.
+/// `None` when a shortened branch's tip cannot be fetched or names none.
+fn release_tags(root: &Path, branch: &str, carried: &str) -> Option<Vec<String>> {
+    if !shortened(carried) {
+        return Some(carried.split('+').map(str::to_owned).collect());
+    }
+    git(
+        root,
+        &["fetch", "-q", "origin", &format!("refs/heads/{branch}")],
+    )
+    .ok()?;
+    let message = git(root, &["log", "-1", "--format=%B", "FETCH_HEAD"]).ok()?;
+    let line = message.lines().find_map(|l| l.strip_prefix(TAGS_LINE))?;
+    let tags: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+    (!tags.is_empty()).then_some(tags)
+}
+
 /// The `release/` branches on `origin` that release a tag starting with
 /// `prefix` and are not done: a release of the package cut, or being
 /// prepared, and not yet in. A branch is done when every tag its name
@@ -104,11 +195,16 @@ pub fn open_releases(root: &Path, prefix: &str) -> Result<Vec<String>, String> {
         let Some(carried) = branch.strip_prefix("release/") else {
             continue;
         };
-        let ours = carried.split('+').any(|tag| {
-            tag.strip_prefix(prefix)
-                .is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+        // A shortened name whose tags cannot be read is open to every
+        // package: better a release refused than one cut twice.
+        let releases = release_tags(root, branch, carried);
+        let ours = releases.as_ref().is_none_or(|all| {
+            all.iter().any(|tag| {
+                tag.strip_prefix(prefix)
+                    .is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+            })
         });
-        if !ours || released(&tags, carried) {
+        if !ours || releases.is_some_and(|all| released(&tags, &all)) {
             continue;
         }
         if git(root, &["merge-base", "--is-ancestor", tip, "HEAD"]).is_err() {
@@ -128,10 +224,9 @@ fn remote_tags(listed: &str) -> std::collections::HashSet<String> {
         .collect()
 }
 
-/// Whether every tag a release branch's name carries, `<tag>[+<tag>...]`,
-/// is among `tags`.
-fn released(tags: &std::collections::HashSet<String>, carried: &str) -> bool {
-    carried.split('+').all(|tag| tags.contains(tag))
+/// Whether every tag a release branch releases is among `tags`.
+fn released(tags: &std::collections::HashSet<String>, carried: &[String]) -> bool {
+    carried.iter().all(|tag| tags.contains(tag))
 }
 
 /// What the worktree's `pub` workspace links to in the checkout's.
@@ -160,8 +255,17 @@ const CLAIM: &str = "pubrel: claim ";
 /// # Errors
 ///
 /// Returns a message naming the branch and since when, when it is there.
-pub fn claim(root: &Path, branch: &str, base: &str, who: &str) -> Result<String, String> {
-    let message = format!("{CLAIM}{branch}\n\nBeing prepared by {who}.");
+pub fn claim(
+    root: &Path,
+    branch: &str,
+    tags: &[String],
+    base: &str,
+    who: &str,
+) -> Result<String, String> {
+    let message = format!(
+        "{CLAIM}{branch}\n\nBeing prepared by {who}.\n\n{}",
+        tags_line(tags)
+    );
     let tree = format!("{base}^{{tree}}");
     let commit = git(root, &["commit-tree", &tree, "-p", base, "-m", &message])?;
     let lease = format!("--force-with-lease=refs/heads/{branch}:");
@@ -823,9 +927,53 @@ mod tests {
             "aaa\trefs/tags/v0.7.0\nbbb\trefs/tags/v0.7.1\nccc\trefs/tags/v0.7.1^{}\n\
              ddd\trefs/tags/algo-v1.0.0\n",
         );
-        assert!(released(&tags, "v0.7.1"));
-        assert!(released(&tags, "v0.7.0+algo-v1.0.0"));
-        assert!(!released(&tags, "v0.7.0+algo-v1.0.1"));
-        assert!(!released(&tags, "v0.9.3"));
+        let of = |carried: &str| carried.split('+').map(str::to_owned).collect::<Vec<_>>();
+        assert!(released(&tags, &of("v0.7.1")));
+        assert!(released(&tags, &of("v0.7.0+algo-v1.0.0")));
+        assert!(!released(&tags, &of("v0.7.0+algo-v1.0.1")));
+        assert!(!released(&tags, &of("v0.9.3")));
+    }
+
+    fn many(n: usize) -> Vec<String> {
+        (0..n)
+            .map(|i| format!("tool-number-{i:02}-v0.6.2"))
+            .collect()
+    }
+
+    // covers: unfinished::release_branch, unfinished::shortened
+    // A release of a few packages names them all; one of many gets a name
+    // GitHub accepts, that still says it is shortened and is unique.
+    #[test]
+    fn a_release_branch_name_fits_in_a_ref() {
+        let few = many(2);
+        assert_eq!(
+            release_branch(&few),
+            "release/tool-number-00-v0.6.2+tool-number-01-v0.6.2"
+        );
+        assert!(!shortened(&release_branch(&few)["release/".len()..]));
+        let all = many(27);
+        let short = release_branch(&all);
+        assert!("refs/heads/".len() + short.len() <= MAX_REF, "{short}");
+        assert!(
+            short.starts_with("release/tool-number-00-v0.6.2+26-more-"),
+            "{short}"
+        );
+        assert!(shortened(&short["release/".len()..]));
+        assert_ne!(short, release_branch(&many(28)));
+        assert!(!shortened("v0.7.0+algo-more-v1.0.0"));
+        let huge = vec!["x".repeat(250), "v1.0.0".to_owned()];
+        let named = release_branch(&huge);
+        assert!(named.starts_with("release/2-more-"), "{named}");
+        assert!(shortened(&named["release/".len()..]));
+    }
+
+    // covers: unfinished::release_title
+    #[test]
+    fn a_release_title_fits_on_github() {
+        assert_eq!(release_title(&many(1)), "Release tool-number-00-v0.6.2");
+        assert_eq!(
+            release_title(&many(27)),
+            "Release tool-number-00-v0.6.2 and 26 more"
+        );
     }
 }

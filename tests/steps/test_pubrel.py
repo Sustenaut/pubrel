@@ -1293,3 +1293,41 @@ def fuzz_workspace(pkg):
 def fuzz_lock_records(pkg, crate: str, version: str):
     text = (pkg.root / "fuzz" / "Cargo.lock").read_text()
     assert f'name = "{crate}"\nversion = "{version}"' in text, text
+
+
+@given(parsers.parse('release.json tags "{name}" with a prefix {length:d} characters long'))
+def long_tag_prefix(pkg, name: str, length: int):
+    """Give package `name` a tag prefix of `length` characters, on main, so
+    that a release of it and another has a branch name too long for GitHub."""
+    path = pkg.root / "release.json"
+    config = json.loads(path.read_text())
+    entry = next(p for p in config["packages"] if p["name"] == name)
+    stem = f"{name}-"
+    entry["tag-prefix"] = stem + "x" * (length - len(stem) - 2) + "-v"
+    path.write_text(json.dumps(config, indent=2))
+    pkg.commit(f"give {name} a long tag prefix")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@then(parsers.parse('the current branch fits in a GitHub ref and starts with "{start}"'))
+def current_branch_fits(pkg, start: str):
+    branch = pkg.git("rev-parse", "--abbrev-ref", "HEAD")
+    assert len("refs/heads/" + branch) <= 255, branch
+    assert branch.startswith(start), branch
+
+
+@then("the remote \"origin\" has the branch checked out")
+def origin_has_current(pkg):
+    branch = pkg.git("rev-parse", "--abbrev-ref", "HEAD")
+    assert pkg.git("ls-remote", "--heads", "origin", branch), branch
+
+
+@when("this checkout goes back to main")
+def back_to_main(pkg):
+    pkg.git("checkout", "-q", "main")
+
+
+@then(parsers.parse("the current branch is a shortened name for {more:d} more release"))
+def current_branch_shortened(pkg, more: int):
+    branch = pkg.git("rev-parse", "--abbrev-ref", "HEAD")
+    assert re.search(rf"\+{more}-more-[0-9a-f]{{12}}$", branch), branch

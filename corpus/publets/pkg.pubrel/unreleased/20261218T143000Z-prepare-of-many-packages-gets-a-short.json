@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "prepare of many packages no longer fails at the push: when release/<tag>+<tag>... would pass GitHub's 255-byte ref limit, the branch is release/<first tag>+<n>-more-<hash> and the pull request title Release <first tag> and <n> more; both commits name every tag on a Release tags: line, which ready reads to find a release still open"
+}

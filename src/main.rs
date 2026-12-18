@@ -1191,7 +1191,7 @@ fn cut_in(
     }
     approval_fits(&cuts, approval)?;
     let tags: Vec<String> = cuts.iter().map(|c| c.cfg.git_tag(&c.release)).collect();
-    let branch = format!("release/{}", tags.join("+"));
+    let branch = unfinished::release_branch(&tags);
     unfinished::refuse_existing(root, &branch)?;
     if open_pr {
         // The claim is pushed to origin, which may be public: it names no
@@ -1207,7 +1207,7 @@ fn cut_in(
         // the branch and token its claim carries.
         made.record.branch = Some(branch.clone());
         made.save()?;
-        made.record.claim = Some(unfinished::claim(root, &branch, base, &who)?);
+        made.record.claim = Some(unfinished::claim(root, &branch, &tags, base, &who)?);
         made.save()?;
     }
     made.record.branch = Some(branch.clone());
@@ -1258,9 +1258,10 @@ fn cut_in(
         .map(|c| format!("{} with {} {}", c.cfg.package, c.cfg.name, c.release))
         .collect();
     let message = format!(
-        "Release {}\n\nPublishes {}.",
+        "Release {}\n\nPublishes {}.\n\n{}",
         tags.join(", "),
-        what.join("; ")
+        what.join("; "),
+        unfinished::tags_line(&tags)
     );
     run("git", &["commit", "-m", &message], tree)?;
     let Some(claim) = made.record.claim.clone() else {
@@ -1314,7 +1315,7 @@ fn open_release_pr(cuts: &[Cut], tags: &[String], root: &Path) -> Result<(), Str
             "--base",
             "main",
             "--title",
-            &format!("Release {}", tags.join(", ")),
+            &unfinished::release_title(tags),
             "--body",
             &body,
         ],
