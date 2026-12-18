@@ -23,29 +23,31 @@ jobs:
   # each event, each pubrules' own reusable workflow at the same commit,
   # and `passed` (ci / passed), the check a ruleset requires.
   ci:
-    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@6df52cc4518dc554ce254b56c28d4de2c5fdbc1b # v0.61.0
+    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@439a40d45591e0bd0c599b2d6efcdb6cb2537636 # v0.64.1
     with:
       plan: |
         {
           "on": {
             "pull_request": {
-              "gates": "run",
-              "test": "run",
-              "functional": "run",
-              "audit": "run",
-              "osv": "run",
-              "review": "run",
-              "sonar": "run"
+              "tested": "run",
+              "gates": "untested",
+              "test": "untested",
+              "functional": "untested",
+              "audit": "untested",
+              "osv": "untested",
+              "review": "untested",
+              "sonar": "scan"
             },
             "merge_group": {
-              "gates": "run",
-              "test": "run",
-              "functional": "run",
+              "tested": "run",
+              "gates": "untested",
+              "test": "untested",
+              "functional": "untested",
               "msrv": "run",
               "fuzz": "run",
               "cross": "run",
-              "audit": "run",
-              "osv": "run"
+              "audit": "untested",
+              "osv": "untested"
             },
             "push": {
               "tested": "run",
@@ -84,6 +86,12 @@ jobs:
               "sonar": "run"
             }
           },
+          "nocode": [
+            "audit/**",
+            "docs/**",
+            "CHANGELOG.md",
+            "corpus/publets/*/unreleased/*.json"
+          ],
           "required": {
             "gates": "fmt-check lint doc publish-check",
             "functional": "functional supply-chain-check",
