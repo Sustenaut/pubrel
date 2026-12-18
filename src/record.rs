@@ -810,6 +810,19 @@ pub fn releases(cfg: &Config) -> Vec<Release> {
     out
 }
 
+/// Who approved the release a lock records: the `approved_by` row of its
+/// security claim, which a release cut in CI carries and one cut on a
+/// laptop does not. `None` if there is no such claim or row.
+#[must_use]
+pub fn approved_by(cfg: &Config, lock_text: Option<&str>) -> Option<String> {
+    let cid = locked(lock_text, &format!("{}#security", cfg.package))?;
+    let object = read_object(cfg, &cid).ok()?;
+    security_rows(&object)
+        .into_iter()
+        .find(|r| r.kind == "approval" && r.name == "approved_by")
+        .map(|r| r.result)
+}
+
 /// A security claim's rows: kind, name, command, tool, result.
 fn security_rows(object: &Value) -> Vec<crate::security::Row> {
     object

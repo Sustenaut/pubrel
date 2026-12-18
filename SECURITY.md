@@ -39,7 +39,16 @@ A rotation carries that trust back to an earlier key only when the newer
 key's object names it in `rotates` and both keys signed that object for the
 purpose `rotation` (publet spec Section 10.5). A key that merely claims to
 rotate from the release key, signed by itself alone, gains nothing. At most
-64 rotations are followed.
+64 rotations are followed. A key a rotation retired counts only on a record
+of a version older than a release its successor signed, by the order of
+versions in the package publet's history and never by a date. The release
+being checked is the newest, so a retired key cannot sign it, and removing
+a key from `keys` after its succession ends its authority over new releases.
+
+When `release.json` enrols `keys` and a release's security claim names who
+approved it (`approved_by`), `check` and `tag` count only a signature by a
+key enrolled for that login. A release cut on a laptop records no approver,
+and any enrolled key counts for it.
 
 `pubrel prepare` runs the commands that `release.json`'s `security` section
 declares, with `sh -c`, on the machine of whoever cuts the release. Treat

@@ -594,10 +594,16 @@ fn check_release(cfg: &Config, base: &str) -> Result<Option<Version>, String> {
     if now_identity == base_identity {
         return Ok(None);
     }
+    let version = record::published_version(cfg, now_lock.as_deref())?;
+    let approver = record::approved_by(cfg, now_lock.as_deref());
+    let signing = published::Signing {
+        version: version.as_ref(),
+        approved_by: approver.as_deref(),
+    };
     for part in record_parts(cfg, now_lock.as_deref()) {
         let cid = record::locked(now_lock.as_deref(), &format!("{}#{part}", cfg.package))
             .ok_or_else(|| missing_part(cfg, part))?;
-        published::require_signed(cfg, &cid)?;
+        published::require_signed(cfg, &cid, &signing)?;
     }
     // The release's own records name the commit it was cut from; any other
     // record it adds belongs to another attempt at a release.
@@ -1503,10 +1509,15 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
         record::locked(lock.as_deref(), &format!("{}#identity", cfg.package)).unwrap_or_default();
     let release =
         record::locked(lock.as_deref(), &format!("{}#release", cfg.package)).unwrap_or_default();
+    let approver = record::approved_by(cfg, lock.as_deref());
+    let signing = published::Signing {
+        version: Some(&version),
+        approved_by: approver.as_deref(),
+    };
     for part in record_parts(cfg, lock.as_deref()) {
         let cid = record::locked(lock.as_deref(), &format!("{}#{part}", cfg.package))
             .ok_or_else(|| missing_part(cfg, part))?;
-        published::require_signed(cfg, &cid)?;
+        published::require_signed(cfg, &cid, &signing)?;
     }
     let annotation = format!(
         "{} {version}\n\npackage {} [{}]\nidentity {identity}\nrelease  {release}",

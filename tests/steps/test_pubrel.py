@@ -171,6 +171,24 @@ def enrol_key(pkg, login: str):
     pkg.git("push", "-q", "origin", "main")
 
 
+@when(parsers.parse('release.json enrols that key for "{login}" instead'))
+def re_enrol_key(pkg, login: str):
+    """Move every enrolled key to `login`, on the branch checked out."""
+    path = pkg.root / "release.json"
+    config = json.loads(path.read_text())
+    keys = [k for ks in config["keys"].values() for k in ks]
+    config["keys"] = {login: keys}
+    path.write_text(json.dumps(config, indent=2))
+    pkg.commit(f"enrol the keys for {login} instead")
+
+
+@when("the release branch it cut is checked out")
+def checkout_cut(pkg):
+    branch = f"release/v{pkg.git('ls-remote', '--heads', 'origin', 'release/*').split('release/v')[-1]}"
+    pkg.git("fetch", "-q", "origin", branch)
+    pkg.git("checkout", "-q", "-B", branch, "FETCH_HEAD")
+
+
 @then("it prints the key release.json enrolled")
 def prints_enrolled(pkg, pubtest_ctx):
     assert pubtest_ctx.outcome.stdout.strip() == pkg.enrolled, pubtest_ctx.outcome.stdout
