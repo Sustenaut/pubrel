@@ -19,6 +19,12 @@
   },
   "install": "cargo install --locked pubrel --version {version}",
   "key": "pub:sha2-256:s4qaxrbb7bjyfk7lffpkg7a44lv2cawzxky6qb3vlcoknetiufxq",
+  "keys": {
+    "schryer": [
+      "pub:sha2-256:s4qaxrbb7bjyfk7lffpkg7a44lv2cawzxky6qb3vlcoknetiufxq",
+      "pub:sha2-384:tsfmzark3dyfyleci36rucq4ajhfc6gpprjvqumso7ht5izb4hnaggjqumang7jqifg52alj7mffo"
+    ]
+  },
   "security": {
     "checks": [
       {
