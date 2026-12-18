@@ -93,6 +93,24 @@ Feature: One repository releases several packages
     And the unreleased list of "pkg.demo" is empty
     And the unreleased list of "pkg.demo-algo" is empty
 
+  Scenario: A release whose branch name would be too long for GitHub gets a short one
+    Given "demo" builds a crate that depends on "demo-algo", with a Cargo.lock
+    And release.json tags "demo-algo" with a prefix 120 characters long
+    And release.json tags "demo" with a prefix 120 characters long
+    And "demo" records "fixed" "a crash" on main
+    And "demo-algo" records "added" "a faster sort" on main
+    When I run "pubrel prepare --all"
+    Then it succeeds
+    And the current branch fits in a GitHub ref and starts with "release/demo-algo-xxx"
+    And the current branch is a shortened name for 1 more release
+    And the remote "origin" has the branch checked out
+    And "gh" was run with arguments matching "pr create --base main --title Release demo-algo-x* and 1 more --body *"
+    When this checkout goes back to main
+    And I run "pubrel ready --all"
+    Then it fails
+    And stderr has a line matching "not ready: demo has a release open on origin, release/demo-algo-x*+1-more-*"
+    And stderr has a line matching "not ready: demo-algo has a release open on origin, release/demo-algo-x*+1-more-*"
+
   Scenario: The release of several packages passes check, and one merge tags them all
     Given "demo" builds a crate that depends on "demo-algo", with a Cargo.lock
     And "demo" records "fixed" "a crash" on main
