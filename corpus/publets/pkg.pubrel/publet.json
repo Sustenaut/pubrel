@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.9.7 is released as v0.9.7 from commit 85c205ea663bfb657ca7d20425f6c26db65db0ff.",
+      "content": "pubrel 0.10.0 is released as v0.10.0 from commit 51681dcba81c1b3f0f3ea681f7c4f9b4a6638121.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.9.7",
+            "0.10.0",
             "pubrel --version",
-            "pubrel 0.9.7",
-            "v0.9.7",
-            "85c205ea663bfb657ca7d20425f6c26db65db0ff"
+            "pubrel 0.10.0",
+            "v0.10.0",
+            "51681dcba81c1b3f0f3ea681f7c4f9b4a6638121"
           ]
         ]
       },
-      "scope": "the published release v0.9.7 of pubrel",
+      "scope": "the published release v0.10.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "85c205ea663bfb657ca7d20425f6c26db65db0ff"
+          "revision": "51681dcba81c1b3f0f3ea681f7c4f9b4a6638121"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.9.7 was released on 2026-12-18 from commit 85c205ea663bfb657ca7d20425f6c26db65db0ff with these changes.",
+      "content": "pubrel 0.10.0 was released on 2026-12-18 from commit 51681dcba81c1b3f0f3ea681f7c4f9b4a6638121 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,49 @@
         ],
         "rows": [
           [
-            "fixed",
-            "check and tag refuse a release whose security record names more than one approver"
+            "security",
+            "check and tag verify the signature of a release's security claim whenever it records one, not only when release.json declares checks"
           ],
           [
-            "added",
-            "release.json may set require-approver: prepare, check and tag then refuse a release that records no approver"
+            "changed",
+            "check refuses a release pull request that changes release.json: keys, require-approver and security checks come from the base"
+          ],
+          [
+            "changed",
+            "require-approver must be true or false, and a package may not set it false under the top's true"
+          ],
+          [
+            "security",
+            "check and tag refuse a release that declares security checks but carries only an earlier release's security claim"
+          ],
+          [
+            "internal",
+            "require_pub's doc says pub 0.7 is admitted ahead of its release"
+          ],
+          [
+            "fixed",
+            "prepare of many packages no longer fails at the push: when release/<tag>+<tag>... would pass GitHub's 255-byte ref limit, the branch is release/<first tag>+<n>-more-<hash> and the pull request title Release <first tag> and <n> more; both commits name every tag on a Release tags: line, which ready reads to find a release still open"
+          ],
+          [
+            "changed",
+            "admits pub 0.7 ahead of its release (>=0.1.0, <0.8.0): publet main's pub, to be 0.7.0, changes only its command line (pub* exit codes, a one-line pub --version), and pubrel#160 ran the suite against it"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.7 of pubrel",
+      "scope": "the published release v0.10.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "85c205ea663bfb657ca7d20425f6c26db65db0ff"
+          "revision": "51681dcba81c1b3f0f3ea681f7c4f9b4a6638121"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.9.7 passed these security checks before release on 2026-12-18.",
+      "content": "pubrel 0.10.0 passed these security checks before release on 2026-12-18.",
       "data": {
         "columns": [
           {
@@ -117,15 +137,15 @@
             "check",
             "supply-chain report current",
             ".venv/bin/pubrules supply-chain --check pubrel",
-            "pubrules 0.64.1",
+            "pubrules 0.64.2",
             "SUPPLY-CHAIN.md current for pubrel"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.64.1",
-            "audit/pubrel-0.9.7.md: pubrel 0.9.7 audited on 2026-12-18 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.64.2",
+            "audit/pubrel-0.10.0.md: pubrel 0.10.0 audited on 2026-12-18 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
@@ -146,11 +166,11 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.7 of pubrel",
+      "scope": "the published release v0.10.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "85c205ea663bfb657ca7d20425f6c26db65db0ff"
+          "revision": "51681dcba81c1b3f0f3ea681f7c4f9b4a6638121"
         }
       ]
     }
