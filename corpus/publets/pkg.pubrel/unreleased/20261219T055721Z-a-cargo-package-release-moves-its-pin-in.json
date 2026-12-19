@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "A cargo-package release moves its pin in the root Cargo.toml's [workspace.dependencies] even where no package is the cargo-workspace, so prepare no longer fails at cargo update after a breaking release (#170)"
-}
