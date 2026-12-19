@@ -37,6 +37,11 @@ id written out:
 ./with-secrets sh -c 'ssh root@"$SUSTENAUT_SERVER" k3s kubectl -n releases logs -l job-name=cut-20261219t103721z-fe83ac73-1 --all-containers --tail=300 --prefix'
 ```
 
+A refusal from pubrel itself about its tools, such as `pub --version` saying
+"unreleased build", is about the release image the Job runs in, not about pubrel's
+main: the fix is in convergence-engine's `release/Dockerfile`, then a new
+`CONVERGENCE_RELEASE_IMAGE` digest in release-state.
+
 ## When the approve job keeps retrying
 
 The `approve` job asks the engine again while it answers 503, for up to an hour,
