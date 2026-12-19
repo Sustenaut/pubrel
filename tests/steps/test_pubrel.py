@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import re
@@ -662,6 +664,43 @@ def add_abandoned(pkg):
     files = sorted(objects_added(pkg, "abandoned"))
     pkg.git("checkout", "abandoned", "--", *files)
     pkg.commit("carry the abandoned release's objects")
+
+
+def cid_of(data: bytes) -> str:
+    """A publet object's identifier: the sha2-384 of its bytes, in base32."""
+    digest = base64.b32encode(hashlib.sha384(data).digest()).decode().lower().rstrip("=")
+    return f"pub:sha2-384:{digest}"
+
+
+@when("the release branch adds a release record of the same version and commit, "
+      "reached by a supersedes edge from the release")
+def plant_release(pkg):
+    # Without a CBOR library: each edit swaps a text string for another of
+    # the same length, so the encoding stays well formed.
+    locked = pkg.locked("pkg.demo#release")
+    claim = pkg.object_file(locked).read_bytes()
+    assert claim.count(b"fixed") == 1, claim
+    planted = claim.replace(b"fixed", b"added")
+    planted_cid = cid_of(planted)
+    pkg.object_file(planted_cid).write_bytes(planted)
+    edge = next(path.read_bytes() for path in pkg.objects().glob("*.cbor")
+                if b"supersedes" in path.read_bytes() and locked.encode() in path.read_bytes())
+    # The edge's `to`: the key "to" (text, length 2) and a text of length 90.
+    previous = re.search(rb"\x62to\x78\x5a(pub:sha2-384:[a-z2-7]{77})", edge).group(1)
+    forged = edge.replace(previous, planted_cid.encode())
+    pkg.object_file(cid_of(forged)).write_bytes(forged)
+    pkg.commit("add a release record of the same version")
+
+
+@when("the release branch's lock names the release record its release supersedes")
+def lock_names_previous(pkg):
+    locked = pkg.locked("pkg.demo#release")
+    edge = next(path.read_bytes() for path in pkg.objects().glob("*.cbor")
+                if b"supersedes" in path.read_bytes() and locked.encode() in path.read_bytes())
+    previous = re.search(rb"\x62to\x78\x5a(pub:sha2-384:[a-z2-7]{77})", edge).group(1).decode()
+    path = pkg.root / "corpus" / "corpus.lock"
+    path.write_text(path.read_text().replace(locked, previous))
+    pkg.commit("lock the release record the release supersedes")
 
 
 @then("the release adds no object the abandoned branch added")
