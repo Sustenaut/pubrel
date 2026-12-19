@@ -24,3 +24,15 @@ pull request labelled `release-pubrel`. Its run releases everything recorded sin
 the last tag. `label-release` runs only for a push to main, not for a
 `workflow_dispatch`. Don't run `pubrel prepare` by hand meanwhile: an open release
 pull request makes the labelled run's check refuse.
+
+## Reading a failed cut's log
+
+When the engine answers that its Job ended without a pull request, the Job's log
+says why. The cluster keeps a finished cut Job for a day. The release id is in the
+`approve` job's output (`asked the engine to cut pubrel: release ID`), and the Job
+is `cut-<id in lower case>-1`. From a checkout of convergence-engine, with the
+id written out:
+
+```sh
+./with-secrets sh -c 'ssh root@"$SUSTENAUT_SERVER" k3s kubectl -n releases logs -l job-name=cut-20261219t103721z-fe83ac73-1 --all-containers --tail=300 --prefix'
+```
