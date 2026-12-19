@@ -854,7 +854,7 @@ fn lineage(
             Some([one]) => Some(one.clone()),
             Some(several) => {
                 return Err(format!(
-                    "the release claim {cid} supersedes {} claims ({}); a release supersedes one",
+                    "the release claim {cid} supersedes {} claims ({}). A release supersedes one",
                     several.len(),
                     several.join(", ")
                 ));
@@ -881,7 +881,7 @@ fn one_per_version<T>(
             out[at] = (release, extra);
         } else if Some(out[at].0.cid.as_str()) != locked {
             return Err(format!(
-                "the release {} has two release records ({}, {}); a release records one",
+                "the release {} has two release records ({}, {}). A release records one",
                 release.version, out[at].0.cid, release.cid
             ));
         }
@@ -892,9 +892,13 @@ fn one_per_version<T>(
 /// A security claim read from the corpus: its identifier, the version it
 /// states, the claims it depends on, and its rows.
 struct SecurityClaim {
+    /// The claim's identifier.
     cid: String,
+    /// The version the claim says passed its checks.
     version: Version,
+    /// The claims it depends on: the release's identity claim among them.
     depends: Vec<String>,
+    /// The checks that ran, one row each.
     rows: Vec<crate::security::Row>,
 }
 
@@ -939,7 +943,7 @@ fn security_of<'a>(
             .copied()
             .find(|c| Some(c.cid.as_str()) == locked)),
         several => Err(format!(
-            "the release {version} has {} security records ({}); a release records one",
+            "the release {version} has {} security records ({}). A release records one",
             several.len(),
             several
                 .iter()
@@ -1121,7 +1125,7 @@ fn approver_in(cid: &str, rows: &[crate::security::Row]) -> Result<Option<String
         [] => Ok(None),
         [one] => Ok(Some((*one).to_owned())),
         several => Err(format!(
-            "{cid} names {} approvers ({}); a release records one `approved_by`",
+            "{cid} names {} approvers ({}). A release records one `approved_by`",
             several.len(),
             several.join(", ")
         )),
@@ -1398,7 +1402,7 @@ mod tests {
         assert!(security_of(Some("pub:id"), &v, &twice, Some("pub:c")).is_err());
     }
 
-    // covers: require_pub
+    // covers: record::PUB_REQUIRED
     #[test]
     fn the_releases_of_pub_it_drives_are_from_0_1_up_to_0_7() {
         let admits = |v: &str| PUB_REQUIRED.matches(&version::parse(v).unwrap());
