@@ -4,8 +4,8 @@ version: 0.10.2
 standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
-auditor: pubrules audit prepare (pubrules 0.65.1)
-commit: dcee0bb387fe583a6ef47d234ff6ccf333fa1ce0
+auditor: rust-crate-quality
+commit: 7b35a952094f53db74adbd017d62fa4287d43d02
 last-release: v0.10.1
 ---
 
@@ -13,7 +13,7 @@ last-release: v0.10.1
 
 Prepared by `pubrules audit prepare` at `dcee0bb`, against the Rust crate standard named above. pubrel is a command-line tool (binary only): section 9 applies. 0.10.2 is the version to release (`pubrel next --package pubrel`), after `v0.10.1`.
 
-Every rule a machine can decide is decided below, each finding with its file and line. 11 rule(s) that need judgement are under "Judged rules", each judged by Claude (the author of #167, so the verdicts were sent for independent review); 2 more carry their verdict from 0.10.1, whose report judged them, since nothing they depend on has changed. `pubrules audit --check` refuses this report while any mark remains: a person judges each rule, writes the verdict in the rule's block in place of the mark (keeping its `<!-- rule -->` lines, so the next release can carry it), moves what they find into the sections above with `blocking` counted again. `pubrules audit draft --package pubrel` drafts those verdicts for that review. This file should be committed with the release's changes.
+Every rule a machine can decide is decided below, each finding with its file and line. 11 rules that need judgement are under "Judged rules", judged by Claude at `dcee0bb` for #167 (the author of #167, so the verdicts were sent for independent review). 2 more carry their verdict from 0.10.1, since nothing they depend on has changed. After `dcee0bb`, `7b35a95` ("Move a crate's pin in the root workspace even where no package is the workspace", #170 part 1) changed `set_versions` (`src/main.rs:1468-1505`), added `tests/features/workspace-pins.feature` with its steps and a `crates` fixture, added a README paragraph (`README.md:334-339`) and recorded a `fixed` change row. rust-crate-quality judged again the 8 rules whose scope it touches: §3.2, §3.3, §3.4, §5.5, §9.2, §9.4, §9.7 and §10.1. Each has a paragraph headed "Judged again after `7b35a95`". The change adds no numbered finding. Finding 12 now also names `set_versions`'s doc. Finding 14 carries 0.10.1's finding 15, which still holds. Finding 7 moves under "Falls short", where its verdict puts it. README line numbers in findings 2 to 6 and 10 are given at `7b35a95`, 5 lines below where they were. A carried verdict keeps the finding numbers of the report it came from: §7.1's finding is finding 9 here, and §9.8's are findings 2 to 6 and 10. None of the findings blocks a release. This file should be committed with the release's changes.
 
 ## Blocks a release
 
@@ -22,21 +22,22 @@ None.
 ## Falls short of the standard
 
 1. **§4.1 fuzz targets** (`src/published.rs:136`). `read_object` reads outside input and no fuzz target reaches it, as far as calls can be followed, as at v0.10.1.
+7. **§3.2 property tests** (`Cargo.toml`). proptest is not a dev-dependency. `manifest::pin`, which `7b35a95` now also calls on the root `Cargo.toml`, is one more place an invariant could be stated.
 
 ## Worth considering
 
-2. **§9.8 Related crates** (`README.md:599`). crates.io has `release-plz` 0.5.0 as of 2026-12-19; the row says 0.3.170: re-check the row at 0.5.0.
-3. **§9.8 Related crates** (`README.md:600`). crates.io has `knope` 0.24.0 as of 2026-12-19; the row says 0.23.0: re-check the row at 0.24.0.
-4. **§9.8 Related crates** (`README.md:601`). crates.io has `cargo-release` 1.1.7 as of 2026-12-19; the row says 1.1.6: re-check the row at 1.1.7.
-5. **§9.8 Related crates** (`README.md:607`). crates.io has `cargo-semver-checks` 0.52.0 as of 2026-12-19; the row says 0.51.0: re-check the row at 0.52.0.
-6. **§9.8 Related crates** (`README.md:610`). crates.io has `toml_edit` 0.25.22+spec-1.1.0 as of 2026-12-19; the row says 0.22: re-check the row at 0.25.22+spec-1.1.0.
-7. **§3.2 property tests** (`Cargo.toml`). proptest is not a dev-dependency.
+2. **§9.8 Related crates** (`README.md:604`). crates.io has `release-plz` 0.5.0 as of 2026-12-19; the row says 0.3.170: re-check the row at 0.5.0.
+3. **§9.8 Related crates** (`README.md:605`). crates.io has `knope` 0.24.0 as of 2026-12-19; the row says 0.23.0: re-check the row at 0.24.0.
+4. **§9.8 Related crates** (`README.md:606`). crates.io has `cargo-release` 1.1.7 as of 2026-12-19; the row says 1.1.6: re-check the row at 1.1.7.
+5. **§9.8 Related crates** (`README.md:612`). crates.io has `cargo-semver-checks` 0.52.0 as of 2026-12-19; the row says 0.51.0: re-check the row at 0.52.0.
+6. **§9.8 Related crates** (`README.md:615`). crates.io has `toml_edit` 0.25.22+spec-1.1.0 as of 2026-12-19; the row says 0.22: re-check the row at 0.25.22+spec-1.1.0.
 8. **§9.2 module docs**. 53 private items have no docs (`clippy::missing_docs_in_private_items`); the first are under Judged rules.
-9. **§7.1 `SECURITY.md`.**. It does not mention `pubrel publish`'s refusals; `require-approver` names an approver and does not prove an approval; and what the `release.json` comparison covers is stated only in the code. Carried forward from 0.10.0, findings 13, 14 and 16 (carried from 0.10.1).
-10. **§9.8 Related tools** (`README.md:604`). The row names `toml_edit` 0.22, which `Cargo.lock` holds, and says why pubrel stays there. Its "0.25.21 is out (crates.io, 2026-12-16)" is a patch behind: crates.io has 0.25.22+spec-1.1.0. The reason still holds. The date and version could be brought up to date when the row is next touched. Carried forward from 0.9.7, finding 9 (carried from 0.10.0) (carried from 0.10.1).
+9. **§7.1 `SECURITY.md`.** It does not mention `pubrel publish`'s refusals; `require-approver` names an approver and does not prove an approval; and what the `release.json` comparison covers is stated only in the code. Carried forward from 0.10.0, findings 13, 14 and 16 (carried from 0.10.1).
+10. **§9.8 Related tools** (`README.md:615`). The row names `toml_edit` 0.22, which `Cargo.lock` holds, and says why pubrel stays there. Its "0.25.21 is out (crates.io, 2026-12-16)" is a patch behind: crates.io has 0.25.22+spec-1.1.0. The reason still holds. The date and version could be brought up to date when the row is next touched. Carried forward from 0.9.7, finding 9 (carried from 0.10.0) (carried from 0.10.1).
 11. **§3.3 oracles** (`src/version.rs`). `version::next` is checked only against hand-written expected versions; `semver::VersionReq` could serve as an oracle for compatible bumps. Under the RS-TEST-01 exception. Carried forward from 0.10.1, finding 11.
-12. **§10.1 writing**. The machine lists 50 sentences that join two ideas with a semicolon. #167 splits those in its own refusals; the others remain. Carried forward from 0.10.1, finding 12.
+12. **§10.1 writing**. The machine lists 50 sentences that join two ideas with a semicolon. #167 splits those in its own refusals; the others remain. Since `7b35a95`, `set_versions`'s doc (`src/main.rs:1468-1473`) is one sentence with a semicolon, a colon list and a "which" clause. Carried forward from 0.10.1, finding 12.
 13. **§9.2 docs** (`src/unfinished.rs`). `open_releases` and `claim` still describe the branch name before #160. Carried forward from 0.10.0, finding 19.
+14. **§9.4 scenarios** (`tests/features/verify.feature`, `tests/features/multi.feature`). One scenario needs `pub` 0.6 with no precondition saying so, and no scenario shows that `ready` reads a shortened release's `Release tags:` line. Neither file has changed since v0.10.1, and no feature file mentions `Release tags`. Carried forward from 0.10.1, finding 15.
 
 ## Judged rules
 
@@ -45,12 +46,16 @@ None.
 
 Verdict: falls short, finding 7 (carried). Since v0.10.1 one pull request changes the package's code: #167, which makes `check`, `tag` and the release notes read the release record the corpus lock names (`record::current_release`), refuses a lineage claim that supersedes more than one claim (`record::lineage`), and refuses two lineage claims of one version unless one is the locked claim (`record::one_per_version`). #169 bumps pubrules to 0.65.1 and touches no code The nightly #168 moves GitHub Actions versions. #167's new invariants (a lineage holds at most one claim per version; a claim on the walk supersedes at most one claim) are tested by examples: the unit test `a_lineage_keeps_one_release_per_version` and two `security.feature` scenarios. proptest is still not a dev-dependency. A property test that builds random lineages and checks `one_per_version` and `lineage` would fit here.
 
+**Judged again after `7b35a95`, for #170 (part 1).** Still falls short, finding 7. The commit changes `set_versions` (`src/main.rs:1487-1503`) so that a released `cargo-package` is also pinned in the repository's root `Cargo.toml`. Its tests are the two scenarios of `tests/features/workspace-pins.feature`, each a fixed two-crate workspace. `Cargo.toml` still has no dev-dependencies. `manifest::pin` has an invariant a property test could state: it changes only the `version` of the `[workspace.dependencies]` entries whose `path` is the released crate's directory, and returns `None` when there is none. Not blocking.
+
 <!-- /rule -->
 
 <!-- rule 3.3 judged -->
 ### §3.3 Oracles
 
 Verdict: worth considering, finding 11 (0.10.1's finding 11, carried). Since v0.10.1 one pull request changes the package's code: #167, which makes `check`, `tag` and the release notes read the release record the corpus lock names (`record::current_release`), refuses a lineage claim that supersedes more than one claim (`record::lineage`), and refuses two lineage claims of one version unless one is the locked claim (`record::one_per_version`). #169 bumps pubrules to 0.65.1 and touches no code The nightly #168 moves GitHub Actions versions. Which claim is a release's own record is pubrel's reading of its publet records, and no other crate implements it. No oracle is in the tests. RS-TEST-01's exception still covers `version::next`.
+
+**Judged again after `7b35a95`, for #170 (part 1).** Still worth considering, finding 11. The new step "the workspace has a Cargo.lock" (`tests/steps/test_pubrel.py:345-350`) runs `cargo generate-lockfile --offline`, and each new scenario asserts the version `Cargo.lock` records after `pubrel` runs `cargo update`. So Cargo's resolver, not pubrel, decides that the moved pin resolves. That is an end-to-end check rather than an oracle compared with pubrel's results, and `Cargo.toml` gains no dev-dependency. Finding 11 is about `version::next`, which the commit does not touch.
 
 <!-- /rule -->
 
@@ -59,12 +64,16 @@ Verdict: worth considering, finding 11 (0.10.1's finding 11, carried). Since v0.
 
 Verdict: met. There are 63 `// covers:` comments. #167 adds one and fixes one, and I read both against their tests. `src/record.rs:1340`, `record::one_per_version`: the test calls `one_per_version` directly and asserts that the locked claim is kept over a planted claim of its version, that the error names both claims when neither is locked, and that no lock refuses. `src/record.rs:1405` now says `record::PUB_REQUIRED`, which is what its test checks (0.10.1's finding 10, resolved). The other comments are unchanged since 0.10.1, whose verdict read them.
 
+**Judged again after `7b35a95`, for #170 (part 1).** Still met. The commit adds and removes no `// covers:` comment, so there are still 63. `set_versions` is private to `main.rs`, and the two new scenarios reach it through `pubrel prepare` and `pubrel prepare --all`. They test the change. With `src/main.rs` put back to before it (run on `a9d7a0d`, the same diff), both fail. The compatible one finds the root pin still at 0.1.0. The breaking one fails at `cargo update -p demo-algo --offline` with "failed to select a version for the requirement `demo-algo = "^0.1.0"`", the failure the commit names. At `7b35a95` both pass. The new code calls `manifest::pin` on the root `Cargo.toml`. Its claim at `src/manifest.rs:454` holds: `its_own_release_pins_it` calls `pin` on a workspace manifest, asserts the matching entry's new version, and asserts `None` for a directory with no entry.
+
 <!-- /rule -->
 
 <!-- rule 5.5 judged -->
 ### §5.5 The README is short and different from the crate docs
 
 Verdict: met. The README still has a Documentation section, Usage, an example, Minimum Rust version and Security. #167 adds one sentence to the `check BASE` row of the commands table ("The release it checks is the release record the corpus lock names, never another record of the same version that the branch adds"). The README is not the crate docs: a binary-only crate has none on docs.rs.
+
+**Judged again after `7b35a95`, for #170 (part 1).** Still met. The commit's one README change is the paragraph at `README.md:334-339`. It says that a crate's own release pins its new version in every `cargo-workspace` package's manifest and in the repository's root `Cargo.toml`, so a workspace with no package of its own still moves the pin. That is what `set_versions` does (`src/main.rs:1487-1503`). The claim that a breaking release then still resolves is what the second scenario of `workspace-pins.feature` shows, and it fails before the change (§3.4). The paragraph adds no section, and the README keeps its Documentation line (`README.md:13`), Usage, example, "Minimum Rust version" and "Security".
 
 <!-- /rule -->
 
@@ -80,6 +89,8 @@ Verdict: met. `--help` is byte for byte the same as at v0.10.1: 12 commands and 
 
 Verdict: worth considering, finding 8 and finding 13. `main.rs` and each module still open with a `//!` doc. #167's new items each have a doc that says what they do and why: `lineage` (rewritten, and why two edges are refused), `one_per_version`, and `current_release` with its `# Errors`. It also documents the four fields of `SecurityClaim`, so the machine counts 53 undocumented private items, four fewer than at v0.10.1. Finding 13: the docs of `unfinished::open_releases` and `unfinished::claim` still describe the branch name from before #160 (0.10.0's finding 19).
 
+**Judged again after `7b35a95`, for #170 (part 1).** Still worth considering, findings 8 and 13. `set_versions`'s doc (`src/main.rs:1468-1473`) now says it pins the new version in every `cargo-workspace` package's manifest and in the root `Cargo.toml`. It says why: the root `Cargo.toml` is the workspace where no package is. That matches the code. The commit adds no item, and `cargo clippy -p pubrel -- -W clippy::missing_docs_in_private_items` still counts 53 undocumented private items at `7b35a95`.
+
 <!-- /rule -->
 
 <!-- rule 9.3 judged -->
@@ -93,6 +104,8 @@ Verdict: met. The usage text is byte for byte the same as at v0.10.1. No command
 ### §9.4 Its behaviour is tested end to end
 
 Verdict: met. Since v0.10.1 one pull request changes the package's code: #167, which makes `check`, `tag` and the release notes read the release record the corpus lock names (`record::current_release`), refuses a lineage claim that supersedes more than one claim (`record::lineage`), and refuses two lineage claims of one version unless one is the locked claim (`record::one_per_version`). #169 bumps pubrules to 0.65.1 and touches no code The nightly #168 moves GitHub Actions versions. #167 adds two scenarios to `security.feature`. "A release branch that adds a release record of its own version fails check" plants a claim of the released version and commit plus a forged `supersedes` edge from the release, and expects `check` to refuse with "supersedes 2 claims". On v0.10.1's code this `check` passes, so the scenario is the hole. "A release whose lock names a release record of another version fails check" points the lock at the record the release supersedes, and expects "states 0.1.1, not 0.1.2". Both run the built binary. The functional suite passes 164 of 164.
+
+**Judged again after `7b35a95`, for #170 (part 1).** Met, with finding 14. `tests/features/workspace-pins.feature` adds two scenarios that run the built `pubrel` on a workspace whose root `Cargo.toml` is no package and whose two crates are `cargo-package`s, with a real `Cargo.lock`. In the first, a compatible release of `demo-algo` raises its pin to 0.1.1 and leaves `demo`'s at 0.1.0. In the second, `pubrel prepare --all` after a breaking change to `demo-algo` releases it at 0.2.0 and `demo` at 0.1.1, moves both pins, and `Cargo.lock` records both. Both pass at `7b35a95`, and both fail with `set_versions` put back (§3.4). The new code also runs for a single crate whose own manifest is the root `Cargo.toml`. There `manifest::pin` finds no `[workspace.dependencies]` and writes nothing. That path, and a root `Cargo.toml` that is a `cargo-workspace` manifest, are run by the existing `changelog.feature`, `api.feature` and `multi.feature` scenarios. I ran only the two new scenarios. Finding 14 is 0.10.1's finding 15, which the verdict above leaves out and which still holds: `verify.feature` and `multi.feature` are unchanged since v0.10.1.
 
 <!-- /rule -->
 
@@ -108,12 +121,16 @@ Verdict: met. `pubrel --help` exits 0 and prints 47 lines to stdout and nothing 
 
 Verdict: met. #167's comment names `record::one_per_version` by module path, and the comment over the `PUB_REQUIRED` test now names `record::PUB_REQUIRED` (0.10.1's finding 10, resolved). There is no `TESTING.md` or doc-coverage guard, and a binary needs neither.
 
+**Judged again after `7b35a95`, for #170 (part 1).** Still met. The commit adds no `// covers:` comment. `set_versions` is covered end to end by the two new scenarios, which a binary may do in place of a comment (§9.4), and both fail without the change (§3.4).
+
 <!-- /rule -->
 
 <!-- rule 10.1 judged -->
 ### §10.1 Writing
 
 Verdict: worth considering, finding 12. The machine lists 50 sentences with a semicolon. I read #167's text: its docs and the README sentence name the claim, the lock and the function exactly. Its three refusals, and `security_of`'s and `approver_in`'s, now say each idea in its own sentence ("... supersedes N claims (...). A release supersedes one"), which resolves 0.10.1's finding 12 for `src/record.rs`. The other semicolons are as at v0.10.1.
+
+**Judged again after `7b35a95`, for #170 (part 1).** Still worth considering, finding 12. The README paragraph (`README.md:334-339`) and the feature's description use no semicolon. They name `cargo-workspace`, `cargo-package` and `[workspace.dependencies]` exactly. `set_versions`'s doc (`src/main.rs:1468-1473`) is one of the machine's 50. The commit lengthens that sentence with a colon list and a "which" clause, so one sentence carries three ideas. It could read: "... pins its new version in the workspace that depends on it. That is every `cargo-workspace` package's manifest, and the repository's root `Cargo.toml`. The root `Cargo.toml` is the workspace where every package is a `cargo-package`." This is added to finding 12. The change row says what was fixed and why, and the run in §3.4 shows its claim that `prepare` failed at `cargo update`.
 
 <!-- /rule -->
 
@@ -194,10 +211,17 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 | `make supply-chain-check` (whole repository) | pass |
 | `make deny` (whole repository) | pass |
 | `make vet` (whole repository) | pass |
+| at `7b35a95`: `cargo test -p pubrel` | pass, 65 unit tests |
+| at `7b35a95`: `cargo clippy -p pubrel --all-targets` | pass |
+| at `7b35a95`: `cargo clippy -p pubrel -- -W clippy::missing_docs_in_private_items` | 53 undocumented private items |
+| at `7b35a95`: `make functional` with `-k "compatible_release_raises or breaking_release_moves"` | 2 passed |
+| the same two scenarios with `src/main.rs` put back before the change (on `a9d7a0d`, the same diff) | 2 failed, as they should |
 
 ## Checks not run
 
-- **`make fuzz-smoke` and `make functional`:** CI runs them on the release pull request.
+- **`make fuzz-smoke`, and `make functional` beyond the two new scenarios at `7b35a95`:** CI runs them on the release pull request.
+- **The docs.rs build and `cargo test --doc`:** pubrel has no library target.
+- **`--rescope`:** `pubrules audit --check` calls this report stale until `pubrules audit prepare --package pubrel --version 0.10.2 --rescope` records `7b35a95` as audited. That is left to whoever commits it.
 
 ## Scopes
 
@@ -205,10 +229,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "dcee0bb387fe583a6ef47d234ff6ccf333fa1ce0",
+ "commit": "7b35a952094f53db74adbd017d62fa4287d43d02",
  "files": {
   "each:docs": {
-   "README.md": "d573c850c88ca0dc3b7605b52307bc4ff3dc39c9f1360b39659ada37d2355f2f",
+   "README.md": "54d9ca32fe9893aa59ea92b604f39987520cc46682d2bc449dc16c140809cb48",
    "SECURITY.md": "b16f8245d8fd30df87f94788de952b0c1437455b3291b7155cac45bd0f8331e0"
   },
   "each:features": {
@@ -228,12 +252,13 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "tests/features/tag.feature": "ef538cf8d497b66ad82cf989a131d1a7b9470629d0b4c3abb3d5bc82513d21d6",
    "tests/features/unfinished.feature": "fba93f636dc78c9d01f5f86d66ebed8b9a14125248a55f4534cb803eec2201b3",
    "tests/features/verify.feature": "fb61305739d4a784d67e8811b5801ac182b14afce75f84ec817e195aa5f53d79",
-   "tests/features/withdraw.feature": "29c8539cef5931de45365fcaef9bd999310f2894fc5b8d32556a4aef2e6c0e89"
+   "tests/features/withdraw.feature": "29c8539cef5931de45365fcaef9bd999310f2894fc5b8d32556a4aef2e6c0e89",
+   "tests/features/workspace-pins.feature": "5c8c47e222ce37e1af4d15243aa3cac3b5fc9aafce4d5c7f9e16d80584728697"
   },
   "each:sources": {
    "src/api.rs": "174d716591dd0e5decb619949578d88289dd413df5e2dfd78bceeeab33d375dd",
    "src/jsdelivr.rs": "36d518694f0128c76a894da4bca5a873a2fff39d340557f35b18958726bbb0eb",
-   "src/main.rs": "7df0856e7266597a93499e825961322b85392fc233c9fd90e16eff930762a999",
+   "src/main.rs": "72624c6a1d64a6cb1fb3f6c00f289f59741ea971160e3097c3f3c0a4c224f09f",
    "src/manifest.rs": "ccdd7e2353b20c0607fb4acd5efee7048fd77aa783e3c8bfa15b194e5ee0d87a",
    "src/order.rs": "c1637b740efca8f6632769546fcdf80b4e6195f7c4fa872d0b879531357c38e8",
    "src/published.rs": "cd3e187283f3e62fe9428ce658911c1c0f553af81c452620049efe618d1619f4",
@@ -262,7 +287,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "de602b621975225ce108f16075ceaba8cefc28f08125acdc115e36aa3479ebbb",
-    "tests": "64e5c41f3c193139e6b62d0a0b5f081a98591e7a788bec53ecddfd44b5691ab1"
+    "tests": "7a2ebc16007be79f9be7c9ec1bd4efd4ca5fd483134a11e65a776cc1100cd339"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -275,7 +300,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "d573c850c88ca0dc3b7605b52307bc4ff3dc39c9f1360b39659ada37d2355f2f"
+    "readme": "54d9ca32fe9893aa59ea92b604f39987520cc46682d2bc449dc16c140809cb48"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
