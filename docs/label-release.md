@@ -55,3 +55,10 @@ own log, not the job's. From a checkout of convergence-engine:
 A 503 leaves nothing behind in the engine, so once the cause is fixed and the
 engine's deploy has finished, a retry that is still running goes through. If the
 job has already given up, merge a new labelled pull request.
+
+## When the engine refuses to sign
+
+The cut Job prints the engine's reason, such as `{"refused": "not-this-target"}`, in
+`pub publish`'s error. Every refusal is also journaled on the release as
+`refused-signature`. Objects the engine signed before a refusal were in the Job's own
+clone, which is discarded: nothing is published until the release pull request merges.
