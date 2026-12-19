@@ -36,3 +36,17 @@ id written out:
 ```sh
 ./with-secrets sh -c 'ssh root@"$SUSTENAUT_SERVER" k3s kubectl -n releases logs -l job-name=cut-20261219t103721z-fe83ac73-1 --all-containers --tail=300 --prefix'
 ```
+
+## When the approve job keeps retrying
+
+The `approve` job asks the engine again while it answers 503, for up to an hour,
+then gives up. No cut Job exists then, and the engine's refusal reason is in its
+own log, not the job's. From a checkout of convergence-engine:
+
+```sh
+./with-secrets sh -c 'ssh root@"$SUSTENAUT_SERVER" k3s kubectl -n convergence logs deploy/engine --since=1h' | grep -i release
+```
+
+A 503 leaves nothing behind in the engine, so once the cause is fixed and the
+engine's deploy has finished, a retry that is still running goes through. If the
+job has already given up, merge a new labelled pull request.
