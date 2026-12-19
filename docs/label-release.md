@@ -1,0 +1,26 @@
+# Releasing pubrel by label
+
+pubrel is released the way every enrolled package is: a merged pull request
+labelled `release-pubrel` asks the convergence engine to cut the release.
+
+1. **Label before merge.** The `label-release` job reads the labels of the pull
+   request that a push to main merged, so a label added after the merge is not seen.
+2. **The audit is on main.** `audit/pubrel-<next>.md` must be on main when the
+   labelled pull request merges: in that pull request, or merged before it.
+3. **check** (`label-release / check`) runs `pubrel ready` and comments the plan
+   on the pull request: the version and the change rows it releases. It refuses,
+   with a comment, while another release pull request is open.
+4. **approve** (`label-release / approve`) waits in the environment
+   `release-pubrel`, which only package-release-squad may approve. Once approved,
+   it asks the engine with the run's OIDC token. The engine signs with the
+   approver's KMS key, opens the release pull request, and merges it. CI on main
+   then tags the release.
+
+## When a cut fails
+
+A run asks the engine once, and an environment is approved once per run, so a
+failed cut is never retried by re-running the job. Fix the cause, then merge a new
+pull request labelled `release-pubrel`. Its run releases everything recorded since
+the last tag. `label-release` runs only for a push to main, not for a
+`workflow_dispatch`. Don't run `pubrel prepare` by hand meanwhile: an open release
+pull request makes the labelled run's check refuse.
