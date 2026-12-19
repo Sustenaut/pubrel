@@ -331,7 +331,12 @@ a change to a crate the workspace also ships is recorded in both
 directories. A
 workspace bump never moves the pin of a crate released on its own, even
 when their versions coincide. That crate's own release pins its new version
-in the workspace.
+in the workspace: in every `cargo-workspace` package's manifest, and in the
+repository's root `Cargo.toml`. So where every package is a
+`cargo-package` and the root `Cargo.toml` is only the workspace, a crate's
+release still moves its pin in `[workspace.dependencies]`. A breaking
+release then still resolves, and the crates published after it declare the
+version whose API they use.
 
 ### Releasing several packages at once
 

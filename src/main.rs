@@ -1467,7 +1467,10 @@ fn exported_cleanly(cfg: &Config, head: &str) -> Result<(), String> {
 
 /// Set `cfg`'s manifest to `release`. Crates released with versions of
 /// their own keep their pins through a workspace bump; releasing one of
-/// them pins its new version in the workspace that depends on it.
+/// them pins its new version in the workspace that depends on it: every
+/// `cargo-workspace` package's manifest, and the repository's root
+/// `Cargo.toml` too, which is the workspace where every package is a
+/// `cargo-package` and none is the workspace itself.
 fn set_versions(cfg: &Config, all: &[Config], release: &Version) -> Result<(), String> {
     let own: Vec<String> = all
         .iter()
@@ -1482,8 +1485,16 @@ fn set_versions(cfg: &Config, all: &[Config], release: &Version) -> Result<(), S
     )
     .map_err(|e| e.to_string())?;
     if cfg.kind == Kind::CargoPackage {
-        for workspace in all.iter().filter(|o| o.kind == Kind::CargoWorkspace) {
-            let path = workspace.root.join(&workspace.manifest);
+        let mut workspaces: Vec<std::path::PathBuf> = all
+            .iter()
+            .filter(|o| o.kind == Kind::CargoWorkspace)
+            .map(|w| w.root.join(&w.manifest))
+            .collect();
+        let root = cfg.root.join("Cargo.toml");
+        if root.is_file() && !workspaces.contains(&root) {
+            workspaces.push(root);
+        }
+        for path in workspaces {
             let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
             if let Some(pinned) = manifest::pin(&text, &cfg.manifest_dir(), release)? {
                 std::fs::write(&path, pinned).map_err(|e| e.to_string())?;

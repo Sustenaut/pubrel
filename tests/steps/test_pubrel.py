@@ -25,6 +25,7 @@ scenarios("../features/tag.feature")
 scenarios("../features/changelog.feature")
 scenarios("../features/verify.feature")
 scenarios("../features/multi.feature")
+scenarios("../features/workspace-pins.feature")
 scenarios("../features/security.feature")
 scenarios("../features/api.feature")
 scenarios("../features/summary.feature")
@@ -327,6 +328,26 @@ def multi_released(make_package, a: str, b: str, version: str):
         pkg.git("push", "-q", "origin", "main")
         pkg.release(package=name)
     return pkg
+
+
+@given(parsers.parse('a workspace of crates whose "{a}" and "{b}" are released at version "{version}"'),
+       target_fixture="pkg")
+def crates_released(make_package, a: str, b: str, version: str):
+    pkg = make_package("crates", version)
+    for name in (a, b):
+        pkg.add("added", f"the first release of {name}", package=name)
+        pkg.commit(f"record {name}'s first release")
+        pkg.git("push", "-q", "origin", "main")
+        pkg.release(package=name)
+    return pkg
+
+
+@given("the workspace has a Cargo.lock")
+def workspace_lock(pkg):
+    (pkg.root / ".gitignore").write_text("/corpus/.publet/\n/target/\n")
+    pkg.ok("cargo", "generate-lockfile", "--offline")
+    pkg.commit("lock the workspace")
+    pkg.git("push", "-q", "origin", "main")
 
 
 @when(parsers.parse('"{name}" records "{category}" "{change}" and is released'))

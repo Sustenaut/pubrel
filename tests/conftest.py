@@ -44,6 +44,12 @@ MANIFESTS = {
               'core = {{ path = "crates/core", version = "{v}" }}\n'
               'algo = {{ path = "crates/algo", version = "{v}" }}\n',
               ["crates/", "Cargo.toml"], "crates/core/src/lib.rs"),
+    # A workspace that is no package of its own: every crate in it is a
+    # cargo-package, and the root Cargo.toml only pins them, as publet's.
+    "crates": ("cargo-package", "crates/core/Cargo.toml",
+               '[package]\nname = "demo"\nversion = "{v}"\nedition = "2024"\n\n'
+               '[dependencies]\nalgo.workspace = true\n',
+               ["crates/core/"], "crates/core/src/lib.rs"),
     "pyproject": ("pyproject", "pyproject.toml",
                   '[project]\nname = "demo"\nversion = "{v}"\n',
                   ["src/", "pyproject.toml"], "src/demo/__init__.py"),
@@ -89,6 +95,7 @@ class Package:
         self.manifest = manifest
         self.source = source
         self.git("init", "-q", "-b", "main")
+        (self.root / manifest).parent.mkdir(parents=True, exist_ok=True)
         (self.root / manifest).write_text(template.format(v=version))
         (self.root / source).parent.mkdir(parents=True, exist_ok=True)
         (self.root / source).write_text("// demo\n")
@@ -96,7 +103,12 @@ class Package:
             "name": "demo", "package": "pkg.demo", "tag": "PKG-DEMOPK-10-2026",
             "manifest": {"kind": manifest_kind, "path": manifest}, "code": code,
         }
-        if kind == "multi":
+        if kind == "crates":
+            (self.root / "Cargo.toml").write_text(
+                '[workspace]\nresolver = "3"\nmembers = ["crates/*"]\n\n[workspace.dependencies]\n'
+                f'core = {{ path = "crates/core", version = "{version}", package = "demo" }}\n'
+                f'algo = {{ path = "crates/algo", version = "{version}", package = "demo-algo" }}\n')
+        if kind in ("multi", "crates"):
             algo = self.root / "crates" / "algo"
             (algo / "src").mkdir(parents=True)
             (algo / "src" / "lib.rs").write_text("// algo\n")
