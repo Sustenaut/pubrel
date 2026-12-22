@@ -45,6 +45,11 @@ Feature: a release names an audit that can be found on main, and a good one is n
     When every run of "release-flow" under "fix387" is searched for one that breaks "auditedOnMain"
     Then there is no such run
 
+  Scenario: an audit judged again after its rebase is released
+    When every run of "release-flow" under "bothFixes" is searched for one that breaks "nothingRescopedReleased"
+    Then there is such a run
+    And it goes through "judge, rebase, rescope, land, prepare"
+
   Scenario: the rules that hold still let a release happen
     When every run of "release-flow" under "bothFixes" is searched for one that breaks "nothingReleased"
     Then there is such a run

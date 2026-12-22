@@ -48,6 +48,30 @@ in the same pull request, or in one that follows it.
 A search is complete for the sizes the model fixes: seven commits in
 `release-flow.qnt`, versions up to four in `key-trust.qnt`.
 
+`key-trust.qnt` lets `release.json` name one key. It can name several, and a
+live rotation adds the new key, then drops the old one, which counts until it
+is dropped. In the model those two steps are `rotate`.
+
+## For any size
+
+Quint can also hand a model to [Veil](https://github.com/verse-lab/veil), in
+Lean, to show that a property holds after any number of steps: true at the
+start, and kept by every step from any state it holds in. Both rules that
+hold here pass, and still did in copies with the sizes raised to a billion
+commits and a million versions:
+
+```sh
+node_modules/.bin/quint verify release-flow.qnt --main=bothFixes \
+  --backend=veil --inductive-invariant=whole
+node_modules/.bin/quint verify key-trust.qnt --main=direct \
+  --backend=veil --inductive-invariant=noRetiredKey
+```
+
+`whole` is `auditedOnMain` and `refusesOnlyRealChange` with what they need to
+be kept by each step. The first run builds Veil, which took over ten minutes
+on four cores, so CI runs only the search. The check trusts the solver Veil
+asks (cvc5); it is not a proof that Lean's kernel has checked throughout.
+
 ## Reading a run
 
 To see the steps that break a property:
@@ -60,3 +84,6 @@ cd models && QUINT_HOME=$PWD/.quint node_modules/.bin/quint verify release-flow.
 `--main` names the rules and `--invariant` the property, both as in the
 feature. Quint asks for Apalache by version: when `package.json` moves Quint,
 `quint verify --help` names the version, and the Makefile pins it by hash.
+`package.json` overrides `tar`: every 7.x release, which Quint asks for, has
+open advisories, and Quint uses it only for a download the Makefile makes
+itself.

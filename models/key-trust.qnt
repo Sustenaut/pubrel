@@ -7,13 +7,12 @@ module keys {
   var trusted: str            // what release.json on main names
   var published: Set[Release] // signed release objects anyone can copy
   var accepted: Set[Release]  // cuts pubrel accepted
+  var last: int               // the newest version accepted, 0 for none
   var bad: bool               // a cut by a retired key was accepted
 
-  action init = all { trusted' = "old", published' = Set(), accepted' = Set(), bad' = false }
+  action init = all { trusted' = "old", published' = Set(), accepted' = Set(), last' = 0, bad' = false }
   action rotate = all { trusted == "old", trusted' = "new",
-    published' = published, accepted' = accepted, bad' = bad }
-
-  def lastVersion = accepted.fold(0, (m, r) => if (r.version > m) r.version else m)
+    published' = published, accepted' = accepted, last' = last, bad' = bad }
 
   def ok(cut, corpus) = or {
     cut.by == trusted,
@@ -24,11 +23,11 @@ module keys {
   // `new` signs test objects at any version on its own branches, and they are public.
   action sign = { nondet v = 1.to(4).oneOf()
     all { trusted == "new", published' = published.union(Set({ version: v, by: "new" })),
-      trusted' = trusted, accepted' = accepted, bad' = bad } }
+      trusted' = trusted, accepted' = accepted, last' = last, bad' = bad } }
   action cut = { nondet by = Set("old", "new").oneOf()
     nondet corpus = published.powerset().oneOf()
-    val r = { version: lastVersion + 1, by: by }
-    all { r.version <= 4, ok(r, corpus), accepted' = accepted.union(Set(r)), published' = published.union(Set(r)),
+    val r = { version: last + 1, by: by }
+    all { r.version <= 4, ok(r, corpus), accepted' = accepted.union(Set(r)), last' = r.version, published' = published.union(Set(r)),
       bad' = or { bad, by != trusted }, trusted' = trusted } }
   action step = any { rotate, sign, cut }
   val noRetiredKey = not(bad)
