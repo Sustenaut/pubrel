@@ -8,3 +8,8 @@ __pycache__/
 
 # Local secrets, such as the Bitwarden token ./with-secrets reads: never committed.
 .env
+
+# What `make models` installs and the model checker writes.
+/models/node_modules/
+/models/.quint/
+_apalache-out/
