@@ -709,6 +709,11 @@ signatures. That code is covered by the Gherkin suite and unit tests, and
 is not fuzzed. `make fuzz-smoke` replays every input that once
 found a bug (`fuzz/regressions/`), then fuzzes each target for a minute.
 It needs nightly Rust and cargo-fuzz.
+
+Two rules that span several people and branches, the release flow around an
+audit and whose key may sign a release, are modelled in Quint ([models/](models/README.md)):
+`make models` searches every order of their steps for one that breaks them.
+
 pubrel's own CI calls its own release workflow from the checkout, so it is
 held to the rules it provides.
 
