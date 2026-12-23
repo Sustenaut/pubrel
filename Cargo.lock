@@ -258,9 +258,9 @@ dependencies = [
 
 [[package]]
 name = "publet-core"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "433a0644750352b25c03d50a70f079bd78804d8769081ae38f30459e477416f6"
+checksum = "2e4ede323d2c35eced81c8376b383628e038df81928e8dc889ccc8973aa24c71"
 dependencies = [
  "ed25519-dalek",
  "pubsign",

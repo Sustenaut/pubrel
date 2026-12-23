@@ -41,7 +41,7 @@ macro (P): code that runs while compiling.
 | `memchr` | 2.8.3 | - | not audited (exempt) | No full audit in the imported sets as of 2026-10-09; Zcash's safe-to-deploy deltas reach 2.7.5. |
 | `pkg-config` | 0.3.34 | - | audited by mozilla |  |
 | `proc-macro2` | 1.0.107 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `publet-core` | 0.3.0 | - | trusted publisher (schryer) | Published by pubrel's own author from the publet repository, where it is developed, fuzzed and released under the same rules as pubrel. |
+| `publet-core` | 0.3.1 | - | trusted publisher (schryer) | Published by pubrel's own author from the publet repository, where it is developed, fuzzed and released under the same rules as pubrel. |
 | `pubsign` | 0.1.1 | - | trusted publisher (schryer) | First-party, as publet-core is: published by pubrel's own author from Sustenaut/pubsign, whose own supply chain is vetted; it forbids unsafe code. Reaches pubrel through publet-core 0.3, which verifies ML-DSA-87 signatures with it. |
 | `quote` | 1.0.47 | B | audited by mozilla |  |
 | `r-efi` | 6.0.0 | - | not audited (exempt) | Build-time only, through getrandom for jobserver and cc in aws-lc-sys's build, and only on UEFI targets; nothing of it ships in pubrel. Arrived with publet-core 0.3. Sustenaut/publet exempts the same version. As of 2026-12-16. Review by 2027-03-16. |
