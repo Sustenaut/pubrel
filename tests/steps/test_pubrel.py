@@ -53,6 +53,7 @@ def released(make_package, kind: str, version: str):
     pkg.commit("record the first release's changes")
     pkg.git("push", "-q", "origin", "main")
     pkg.release()
+    pkg.release_sha = pkg.git("rev-parse", "HEAD").strip()
     return pkg
 
 
@@ -1391,3 +1392,53 @@ def back_to_main(pkg):
 def current_branch_shortened(pkg, more: int):
     branch = pkg.git("rev-parse", "--abbrev-ref", "HEAD")
     assert re.search(rf"\+{more}-more-[0-9a-f]{{12}}$", branch), branch
+
+
+# --- tagging the commit that released it (pubrel#194) ----------------------
+
+TAG_OBJECT = "7" * 40
+
+
+@given("main moved on since the release, changing a workflow file")
+def main_moved_workflow(pkg):
+    workflow = pkg.root / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True, exist_ok=True)
+    workflow.write_text("name: ci\n")
+    pkg.commit("a nightly changes ci.yml")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@given("GitHub makes tag objects")
+def github_makes_tags(pkg):
+    pkg.standins.add_turns("gh", [
+        {"args": "api repos/owner/demo/git/tags *", "stdout": TAG_OBJECT + "\n"},
+        {"args": "*", "stdout": GH_ANSWER}])
+
+
+@given("this checkout holds main's head alone")
+def shallow(pkg):
+    head = pkg.git("rev-parse", "HEAD").strip()
+    (pkg.root / ".git" / "shallow").write_text(head + "\n")
+
+
+@then(parsers.parse('the tag "{tag}" names the commit that released it'))
+def tag_at_release(pkg, tag: str):
+    tagged = pkg.git("rev-parse", f"refs/tags/{tag}^{{commit}}").strip()
+    assert tagged == pkg.release_sha != pkg.git("rev-parse", "HEAD").strip()
+    assert tag in pkg.git("ls-remote", "--tags", "origin")
+
+
+@then(parsers.parse('GitHub was asked for the tag object "{tag}" at the commit that released it, then its ref'))
+def asked_github(pkg, tag: str):
+    release = pkg.release_sha
+    api = [c for c in pkg.gh_calls() if c[:1] == ["api"]]
+    assert api[0][1] == "repos/owner/demo/git/tags", api
+    assert f"tag={tag}" in api[0] and f"object={release}" in api[0] and "type=commit" in api[0], api[0]
+    assert any(a.startswith("message=demo ") and "package pkg.demo" in a for a in api[0]), api[0]
+    assert api[1][1] == "repos/owner/demo/git/refs", api
+    assert f"ref=refs/tags/{tag}" in api[1] and f"sha={TAG_OBJECT}" in api[1], api[1]
+
+
+@then("no tag was pushed to origin")
+def no_tag_pushed(pkg):
+    assert pkg.git("ls-remote", "--tags", "origin") == ""

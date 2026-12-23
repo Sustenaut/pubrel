@@ -18,7 +18,7 @@
       {
         "crate": "publet-cli",
         "git": "https://github.com/Sustenaut/publet",
-        "tag": "pub-verify-v0.6.2"
+        "tag": "v0.8.0"
       }
     ]
   },

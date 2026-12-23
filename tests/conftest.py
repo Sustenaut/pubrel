@@ -90,6 +90,8 @@ class Package:
                           ("GIT_COMMITTER_NAME", "Test"), ("GIT_COMMITTER_EMAIL", "test@example.org")):
             monkeypatch.setenv(name, val)
         monkeypatch.delenv("PUB", raising=False)
+        # CI's own: `pubrel tag` tags through GitHub's API where it is set.
+        monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
 
         manifest_kind, manifest, template, code, source = MANIFESTS[kind]
         self.manifest = manifest

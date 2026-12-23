@@ -13,6 +13,39 @@ Feature: CI tags what was published, and only that
     And the tag "v0.1.0" exists and names the package publet
     And "gh" was run with arguments matching "release create v0.1.0 *"
 
+  Scenario: A later run on main tags the commit that released it, not main's head
+    Given a cargo package released at version "0.1.0"
+    And main moved on since the release, changing a workflow file
+    When I run "pubrel tag"
+    Then it succeeds
+    And the tag "v0.1.0" names the commit that released it
+
+  Scenario: In GitHub Actions the tag is made with GitHub's API, at the commit that released it
+    Given a cargo package released at version "0.1.0"
+    And main moved on since the release, changing a workflow file
+    And the environment sets "GITHUB_REPOSITORY" to "owner/demo"
+    And GitHub makes tag objects
+    When I run "pubrel tag"
+    Then it succeeds
+    And GitHub was asked for the tag object "v0.1.0" at the commit that released it, then its ref
+    And no tag was pushed to origin
+
+  Scenario: GitHub not making the tag object leaves the release untagged, and says so
+    Given a cargo package released at version "0.1.0"
+    And the environment sets "GITHUB_REPOSITORY" to "owner/demo"
+    When I run "pubrel tag"
+    Then it fails
+    And stderr mentions "GitHub answered no tag object for v0.1.0"
+    And "gh" was not run with arguments matching "release create *"
+
+  Scenario: A checkout without the release's history is not tagged
+    Given a cargo package released at version "0.1.0"
+    And main moved on since the release, changing a workflow file
+    And this checkout holds main's head alone
+    When I run "pubrel tag"
+    Then it fails
+    And stderr mentions "fetch-depth: 0"
+
   Scenario: An existing tag is left alone
     Given a cargo package released at version "0.1.0"
     And the tag "v0.1.0" already exists
@@ -39,6 +72,7 @@ Feature: CI tags what was published, and only that
     Given a cargo package released at version "0.1.0"
     And release.json serves "app/app.js" through jsDelivr
     And the environment sets "GITHUB_REPOSITORY" to "owner/demo"
+    And GitHub makes tag objects
     And a stand-in "curl"
     When I run "pubrel tag"
     Then it succeeds
@@ -51,10 +85,11 @@ Feature: CI tags what was published, and only that
     Given a cargo package released at version "0.1.0"
     And release.json serves "app/app.js" through jsDelivr
     And the environment sets "GITHUB_REPOSITORY" to "owner/demo"
+    And GitHub makes tag objects
     And a stand-in "curl" that fails, saying "curl: (22) failed"
     When I run "pubrel tag"
     Then it succeeds
-    And the tag "v0.1.0" exists and names the package publet
+    And GitHub was asked for the tag object "v0.1.0" at the commit that released it, then its ref
     And stderr mentions "warning: jsDelivr"
 
   Scenario: A jsDelivr file outside the repository is refused
