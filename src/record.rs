@@ -695,10 +695,8 @@ pub fn pub_program() -> String {
 /// pubrel reads either, and relies on nothing else of these, as its suite
 /// passing against each released one confirms. 0.7 was admitted ahead of
 /// its release, on pubrel#160's run against publet main's `pub`. CI runs the
-/// suite against pub 0.7.0 (its tools pin, publet tag pub-verify-v0.6.2);
-/// 0.8 is admitted on the suite's run against the released pub 0.8.0 on a
-/// laptop (pubrel#187), until CI's pin moves to it. A later minor version is
-/// admitted once the suite passes against it.
+/// suite against pub 0.8.0 (its tools pin, publet tag v0.8.0). A later minor
+/// version is admitted once the suite passes against it.
 ///
 /// # Errors
 ///

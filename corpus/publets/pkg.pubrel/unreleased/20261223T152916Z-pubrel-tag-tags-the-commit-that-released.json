@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "pubrel tag tags the commit that released the version, found from the corpus lock, not the checked-out HEAD, so a re-run of an older or later main run tags the same commit; in GitHub Actions it makes the tag through GitHub's REST API (git/tags, then git/refs), so a re-run at a commit whose workflow files main has since changed is not refused for want of the workflows permission. A shallow checkout is refused."
+}

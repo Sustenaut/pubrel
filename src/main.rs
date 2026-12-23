@@ -1602,8 +1602,20 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
         "{} {version}\n\npackage {} [{}]\nidentity {identity}\nrelease  {release}",
         cfg.name, cfg.package, cfg.tag
     );
-    run("git", &["tag", "-a", &tag, "-m", &annotation], &cfg.root)?;
-    run("git", &["push", "origin", &tag], &cfg.root)?;
+    let commit = release_commit(cfg, &release)?;
+    match std::env::var("GITHUB_REPOSITORY") {
+        Ok(repository) if !repository.is_empty() => {
+            tag_through_api(cfg, &repository, &tag, &annotation, &commit)?;
+        }
+        _ => {
+            run(
+                "git",
+                &["tag", "-a", &tag, "-m", &annotation, &commit],
+                &cfg.root,
+            )?;
+            run("git", &["push", "origin", &tag], &cfg.root)?;
+        }
+    }
     let notes = notes(cfg, &version)?;
     run(
         "gh",
@@ -1620,6 +1632,99 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
     )?;
     println!("tagged and released {tag}");
     jsdelivr::refresh(&cfg.root, &tag, &version, &cfg.jsdelivr);
+    Ok(())
+}
+
+/// The commit that released `release`: the first-parent commit of HEAD
+/// whose corpus lock first names that release record, which is the release
+/// pull request's merge. Every later run of main, and a re-run of an old
+/// one, tags the same commit, whatever HEAD the run checked out.
+fn release_commit(cfg: &Config, release: &str) -> Result<String, String> {
+    if release.is_empty() {
+        return Err(format!(
+            "not tagged: {} records no release of {}, so the commit that released it is unknown",
+            cfg.lock_rel(),
+            cfg.package
+        ));
+    }
+    // A shallow checkout's oldest commit seems to add every file, the lock too.
+    if run("git", &["rev-parse", "--is-shallow-repository"], &cfg.root)?.trim() == "true" {
+        return Err(
+            "not tagged: this checkout is shallow, so the commit that released it may be \
+             missing; check out with fetch-depth: 0"
+                .to_owned(),
+        );
+    }
+    let found = run(
+        "git",
+        &[
+            "log",
+            "--first-parent",
+            "--diff-merges=first-parent",
+            "--format=%H",
+            &format!("-S{release}"),
+            "--",
+            &cfg.lock_rel(),
+        ],
+        &cfg.root,
+    )?;
+    found.lines().next().map(str::to_owned).ok_or_else(|| {
+        format!(
+            "not tagged: no commit on main's first-parent history adds release {release} to {}; \
+             a shallow checkout lacks it (check out with fetch-depth: 0)",
+            cfg.lock_rel()
+        )
+    })
+}
+
+/// The annotated tag made with GitHub's REST API, at `commit`: the tag
+/// object, then its ref. A ref made this way is no push, so a re-run at a
+/// commit whose workflow files main has since changed still tags with a
+/// token that may write contents alone.
+fn tag_through_api(
+    cfg: &Config,
+    repository: &str,
+    tag: &str,
+    annotation: &str,
+    commit: &str,
+) -> Result<(), String> {
+    let object = run(
+        "gh",
+        &[
+            "api",
+            &format!("repos/{repository}/git/tags"),
+            "-f",
+            &format!("tag={tag}"),
+            "-f",
+            &format!("message={annotation}"),
+            "-f",
+            &format!("object={commit}"),
+            "-f",
+            "type=commit",
+            "--jq",
+            ".sha",
+        ],
+        &cfg.root,
+    )?;
+    let object = object.trim();
+    if object.len() != 40 || !object.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!(
+            "not tagged: GitHub answered no tag object for {tag}: {object}"
+        ));
+    }
+    run(
+        "gh",
+        &[
+            "api",
+            &format!("repos/{repository}/git/refs"),
+            "-f",
+            &format!("ref=refs/tags/{tag}"),
+            "-f",
+            &format!("sha={object}"),
+            "--silent",
+        ],
+        &cfg.root,
+    )?;
     Ok(())
 }
 
