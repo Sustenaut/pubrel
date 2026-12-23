@@ -1635,7 +1635,7 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
     Ok(())
 }
 
-/// The commit that released `release`: the first-parent commit of HEAD
+/// The commit that released `release`: the oldest first-parent commit of HEAD
 /// whose corpus lock first names that release record, which is the release
 /// pull request's merge. Every later run of main, and a re-run of an old
 /// one, tags the same commit, whatever HEAD the run checked out.
@@ -1661,6 +1661,7 @@ fn release_commit(cfg: &Config, release: &str) -> Result<String, String> {
             "log",
             "--first-parent",
             "--diff-merges=first-parent",
+            "--no-patch",
             "--format=%H",
             &format!("-S{release}"),
             "--",
@@ -1668,7 +1669,8 @@ fn release_commit(cfg: &Config, release: &str) -> Result<String, String> {
         ],
         &cfg.root,
     )?;
-    found.lines().next().map(str::to_owned).ok_or_else(|| {
+    // Oldest first-parent match: the commit that added it (a later one could only remove it).
+    found.lines().last().map(str::to_owned).ok_or_else(|| {
         format!(
             "not tagged: no commit on main's first-parent history adds release {release} to {}; \
              a shallow checkout lacks it (check out with fetch-depth: 0)",
