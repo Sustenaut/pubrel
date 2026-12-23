@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "pubrel drives pub 0.8 too (from 0.1 to 0.8): it refused publet's latest release, the one that moves a corpus to a KMS key and attests it; the install hint names publet v0.8.0"
-}
