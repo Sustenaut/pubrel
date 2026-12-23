@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.10.2 is released as v0.10.2 from commit 867d4bf2a6535ad47467bf0167ee7613f5da9f98.",
+      "content": "pubrel 0.10.3 is released as v0.10.3 from commit 8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.10.2",
+            "0.10.3",
             "pubrel --version",
-            "pubrel 0.10.2",
-            "v0.10.2",
-            "867d4bf2a6535ad47467bf0167ee7613f5da9f98"
+            "pubrel 0.10.3",
+            "v0.10.3",
+            "8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b"
           ]
         ]
       },
-      "scope": "the published release v0.10.2 of pubrel",
+      "scope": "the published release v0.10.3 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "867d4bf2a6535ad47467bf0167ee7613f5da9f98"
+          "revision": "8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.10.2 was released on 2026-12-19 from commit 867d4bf2a6535ad47467bf0167ee7613f5da9f98 with these changes.",
+      "content": "pubrel 0.10.3 was released on 2026-12-23 from commit 8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b with these changes.",
       "data": {
         "columns": [
           {
@@ -58,28 +58,24 @@
         "rows": [
           [
             "fixed",
-            "check, tag and the release notes read the release the corpus lock records, not any claim of the same version, and a release branch whose release claim supersedes two claims, or whose lineage states one version twice, is refused"
-          ],
-          [
-            "fixed",
-            "A cargo-package release moves its pin in the root Cargo.toml's [workspace.dependencies] even where no package is the cargo-workspace, so prepare no longer fails at cargo update after a breaking release (#170)"
+            "pubrel drives pub 0.8 too (from 0.1 to 0.8): it refused publet's latest release, the one that moves a corpus to a KMS key and attests it; the install hint names publet v0.8.0"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.10.2 of pubrel",
+      "scope": "the published release v0.10.3 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "867d4bf2a6535ad47467bf0167ee7613f5da9f98"
+          "revision": "8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.10.2 passed these security checks before release on 2026-12-19.",
+      "content": "pubrel 0.10.3 passed these security checks before release on 2026-12-23.",
       "data": {
         "columns": [
           {
@@ -103,36 +99,36 @@
             "check",
             "advisories, licences, bans and sources",
             "cargo deny --locked check --hide-inclusion-graph",
-            "cargo-deny 0.22.3",
+            "cargo-deny 0.20.2",
             "advisories ok, bans ok, licenses ok, sources ok"
           ],
           [
             "check",
             "supply-chain audits",
             "cargo vet --locked",
-            "cargo-vet 0.10.5",
+            "cargo-vet 0.10.2",
             "Vetting Succeeded (34 fully audited, 1 partially audited, 24 exempted)"
           ],
           [
             "check",
             "supply-chain report current",
             ".venv/bin/pubrules supply-chain --check pubrel",
-            "pubrules 0.65.1",
+            "pubrules 0.67.0",
             "SUPPLY-CHAIN.md current for pubrel"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.65.1",
-            "audit/pubrel-0.10.2.md: pubrel 0.10.2 audited on 2026-12-19 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.67.0",
+            "audit/pubrel-0.10.3.md: pubrel 0.10.3 audited on 2026-12-23 by pubrules audit prepare (pubrules 0.67.0), judged in Claude Code against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "c5d0516f42507460e57f18636b3dccc07e4344cb (2026-12-19)"
+            "29d9e4e844651b31bd6068413007e75158cdb6e4 (2026-12-22)"
           ],
           [
             "fact",
@@ -140,57 +136,22 @@
             "grep -o '^\\[imports\\.[a-z-]*' supply-chain/config.toml | cut -d. -f2 | paste -sd, - | sed 's/,/, /g'",
             "",
             "bytecode-alliance, embark-studios, google, isrg, mozilla, zcash"
-          ],
-          [
-            "approval",
-            "approved_by",
-            "",
-            "",
-            "schryer"
-          ],
-          [
-            "approval",
-            "approval",
-            "",
-            "",
-            "https://github.com/Sustenaut/pubrel/actions/runs/50504920364"
-          ],
-          [
-            "approval",
-            "approved_plan",
-            "",
-            "",
-            "6ecb8a9b88c5d50a692602aaeded86c95cf7fc505fe20799ccc2f87d77723831"
-          ],
-          [
-            "approval",
-            "approved_sha",
-            "",
-            "",
-            "867d4bf2a6535ad47467bf0167ee7613f5da9f98"
-          ],
-          [
-            "approval",
-            "cut_sha",
-            "",
-            "",
-            "867d4bf2a6535ad47467bf0167ee7613f5da9f98"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.10.2 of pubrel",
+      "scope": "the published release v0.10.3 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "867d4bf2a6535ad47467bf0167ee7613f5da9f98"
+          "revision": "8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b"
         }
       ]
     }
   },
-  "created": "2026-12-19T00:00:00Z",
+  "created": "2026-12-23T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
