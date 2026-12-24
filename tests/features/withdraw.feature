@@ -1,8 +1,8 @@
 Feature: A release cut but never merged can be withdrawn
   `prepare` publishes into pub's local store, and closing the release's
-  pull request removes its objects from git but not from the store. pub
-  exports what it holds, so the next release would carry the abandoned
-  one's records too. `pubrel withdraw` lists that release's objects in
+  pull request removes its objects from git but not from the store. Before
+  0.9, pub exports all it holds, so the next release would carry the
+  abandoned one's records too. `pubrel withdraw` lists that release's objects in
   `.draft-discards`, which pub never exports, and keeps the file out of
   git. `prepare` and `check` refuse a release carrying another attempt's
   records.
@@ -28,11 +28,19 @@ Feature: A release cut but never merged can be withdrawn
     Then it succeeds
 
   Scenario: Not withdrawn, prepare refuses to publish the abandoned records
-    Given main moves on with "fixed" "a second fix"
+    Given pub exports every object its store holds, as before 0.9
+    And main moves on with "fixed" "a second fix"
     When I run "pubrel prepare"
     Then it fails
     And stderr mentions "pub exported records of another attempt at a release"
     And stderr mentions "pubrel withdraw PR"
+
+  Scenario: Not withdrawn, the abandoned records stay in pub's store
+    Given main moves on with "fixed" "a second fix"
+    When the release is cut again
+    Then the release adds no object the abandoned branch added
+    When I run "pubrel check origin/main"
+    Then it succeeds
 
   Scenario: A release carrying another attempt's records fails check
     Given main moves on with "fixed" "a second fix"

@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -126,6 +127,11 @@ def set_manifest(pkg, version: str):
                                     f'version = "{version}"', 1)
     path.write_text(text)
     pkg.commit("tamper with the version")
+
+
+@given(parsers.parse('the pub installed says it is "{version}"'))
+def pub_version(pkg, version: str):
+    pkg.standins.add("pub", out=f"pub {version}\n")
 
 
 @when("pub is not available")
@@ -659,6 +665,26 @@ def cut_and_abandon(pkg, name: str):
     branch = pkg.cut()
     pkg.git("branch", "-m", branch, name)
     pkg.git("checkout", "-q", "main")
+
+
+# Before 0.9, `pub publish` exported every object its store held; since, it
+# lists the ones it does not publish as staying local, and exports those it is
+# given by --with. A `pub` that gives it all of them exports as before 0.9.
+EXPORTS_ALL = """#!/bin/sh
+[ "$1" = publish ] || exec "{pub}" "$@"
+out=$("{pub}" "$@") || exit
+printf '%s\\n' "$out"
+with=$(printf '%s\\n' "$out" | sed -n 's/^stays local  \\(pub:[^ ]*\\).*/--with=\\1/p')
+[ -z "$with" ] || exec "{pub}" "$@" $with
+"""
+
+
+@given("pub exports every object its store holds, as before 0.9")
+def exports_all(pkg):
+    program = pkg.tmp / "pub-exports-all"
+    program.write_text(EXPORTS_ALL.format(pub=shutil.which("pub")))
+    program.chmod(0o755)
+    pkg.monkeypatch.setenv("PUB", str(program))
 
 
 @given(parsers.parse('main moves on with "{category}" "{change}"'))

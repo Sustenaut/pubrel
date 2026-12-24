@@ -3,8 +3,9 @@
 //! `pubrel prepare` publishes the package publet into `pub`'s local store,
 //! then commits what it exported to `objects/` on a release branch. Closing
 //! that release's pull request removes the objects from git, but not from
-//! the store. And `pub` exports every object it holds that `objects/` lacks,
-//! except those listed in the corpus's `.draft-discards`. So the next
+//! the store. And before 0.9, `pub` exports every object it holds that
+//! `objects/` lacks, except those listed in the corpus's `.draft-discards`
+//! (since, only what it publishes and what that names). So the next
 //! `prepare` would publish the withdrawn release's records beside the new
 //! one, and both would be in the package publet for good.
 //!
