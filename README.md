@@ -116,8 +116,10 @@ in it.
 A release cut by `prepare` but never merged must be withdrawn before the
 next one is cut. `prepare` publishes into `pub`'s local store
 (`corpus/.publet/`). Closing the release's pull request removes its objects
-from git, but not from the store, and `pub` exports what it holds. So the
-next release would carry the abandoned one's records too, permanently.
+from git, but not from the store. Before 0.9, `pub` exports all it holds, so
+the next release would carry the abandoned one's records too, permanently;
+since, it exports only what a release publishes. With any `pub`, the closed
+release's branch stays until it is withdrawn, and `prepare` stops at it.
 
 ```sh
 gh pr close 42                  # the release pull request, unmerged
@@ -624,13 +626,13 @@ cargo install --locked pubrel
 Each GitHub release also names its own version
 (`cargo install --locked pubrel --version X.Y.Z`).
 
-Cutting a release (`pubrel prepare`) drives `pub` 0.1 to 0.8 (0.8.0 is the
+Cutting a release (`pubrel prepare`) drives `pub` 0.1 to 0.9 (0.9.0 is the
 latest released) to
 build and publish the package publet, which signs it. That happens on the
 machine of whoever cuts it:
 
 ```sh
-cargo install --locked --git https://github.com/Sustenaut/publet --tag v0.8.0 publet-cli
+cargo install --locked --git https://github.com/Sustenaut/publet --tag v0.9.0 publet-cli
 ```
 
 Everything else (`next`, `check`, `tag`, `changelog`) reads the package

@@ -2,7 +2,7 @@
 //! and the package publet its releases are versions of.
 //!
 //! Building and publishing the package publet -- which signs it -- go
-//! through the installed `pub`, a release from 0.1 to 0.8 (`>=0.1.0, <0.9.0`). Reading it back is
+//! through the installed `pub`, a release from 0.1 to 0.9 (`>=0.1.0, <0.10.0`). Reading it back is
 //! done here, with `publet-core` (see `published`).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -673,7 +673,7 @@ pub fn package_source(
 
 /// The `pub` releases this pubrel works with.
 static PUB_REQUIRED: std::sync::LazyLock<semver::VersionReq> = std::sync::LazyLock::new(|| {
-    semver::VersionReq::parse(">=0.1.0, <0.9.0").unwrap_or(semver::VersionReq::STAR)
+    semver::VersionReq::parse(">=0.1.0, <0.10.0").unwrap_or(semver::VersionReq::STAR)
 });
 
 /// The `pub` to drive: `$PUB`, or `pub` on the PATH.
@@ -682,7 +682,7 @@ pub fn pub_program() -> String {
 }
 
 /// Confirm the `pub` this will drive is one pubrel is tested with: at
-/// least 0.1.0 and below 0.9.0. pub 0.2.0 changed only render pipelines'
+/// least 0.1.0 and below 0.10.0. pub 0.2.0 changed only render pipelines'
 /// tool requirements, pub 0.3.0 only what it accepts of definitions and
 /// generation records, and the object size limit, and pub 0.4.0 only that readers
 /// refuse unsigned generation records and count only signed evidence, and pub 0.5.0 only
@@ -691,11 +691,13 @@ pub fn pub_program() -> String {
 /// keys (pub 0.6.1 adds the `PUB_SIGNER` hook), and pub 0.7, not yet released,
 /// only its command line (the pub* exit codes, a one-line `pub --version`),
 /// and pub 0.8.0 adds `pub key succeed` and `pub corpus attest` (a corpus's
-/// move to a KMS-held key, and the attestation of its legacy objects);
+/// move to a KMS-held key, and the attestation of its legacy objects),
+/// and pub 0.9.0 that `pub publish` exports only what it publishes and what that
+/// names, no longer all its store holds, and `pub build` refuses undated sources;
 /// pubrel reads either, and relies on nothing else of these, as its suite
 /// passing against each released one confirms. 0.7 was admitted ahead of
 /// its release, on pubrel#160's run against publet main's `pub`. CI runs the
-/// suite against pub 0.8.0 (its tools pin, publet tag v0.8.0). A later minor
+/// suite against pub 0.9.0 (its tools pin, publet tag v0.9.0). A later minor
 /// version is admitted once the suite passes against it.
 ///
 /// # Errors
@@ -718,9 +720,9 @@ pub fn require_pub() -> Result<(), String> {
         .filter(|v| PUB_REQUIRED.matches(v));
     if version.is_none() {
         return Err(format!(
-            "pubrel drives a released pub from 0.1 to 0.8, and `{program} --version` says \
+            "pubrel drives a released pub from 0.1 to 0.9, and `{program} --version` says \
              {first:?}; install one: cargo install --locked --git \
-             https://github.com/Sustenaut/publet --tag v0.8.0 publet-cli"
+             https://github.com/Sustenaut/publet --tag v0.9.0 publet-cli"
         ));
     }
     Ok(())
@@ -1407,15 +1409,15 @@ mod tests {
 
     // covers: record::PUB_REQUIRED
     #[test]
-    fn the_releases_of_pub_it_drives_are_from_0_1_up_to_0_8() {
+    fn the_releases_of_pub_it_drives_are_from_0_1_up_to_0_9() {
         let admits = |v: &str| PUB_REQUIRED.matches(&version::parse(v).unwrap());
         for good in [
             "0.1.0", "0.2.3", "0.3.0", "0.3.9", "0.4.0", "0.4.9", "0.5.0", "0.5.9", "0.6.0",
-            "0.6.1", "0.7.0", "0.7.9", "0.8.0", "0.8.9",
+            "0.6.1", "0.7.0", "0.7.9", "0.8.0", "0.8.9", "0.9.0", "0.9.9",
         ] {
             assert!(admits(good), "{good}");
         }
-        for bad in ["0.0.9", "0.9.0", "1.0.0"] {
+        for bad in ["0.0.9", "0.10.0", "1.0.0"] {
             assert!(!admits(bad), "{bad}");
         }
     }

@@ -1383,7 +1383,7 @@ fn clear_unreleased(cfg: &Config) -> Result<(), String> {
 /// After `pub publish`: every claim this release records is in `objects/`,
 /// and nothing exported records another attempt at a release. `pub`'s
 /// store keeps the objects of a release that was cut but never merged,
-/// and exports them again unless they are withdrawn.
+/// and before 0.9 it exports them again unless they are withdrawn.
 fn exported_cleanly(cfg: &Config, head: &str) -> Result<(), String> {
     let lock = lock_text(cfg);
     let mut own = Vec::new();

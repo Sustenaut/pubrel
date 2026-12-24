@@ -28,7 +28,8 @@ Feature: A prepare claims its release, works in a worktree of its own, and leave
     Then the file "CHANGELOG.md" includes "## 0.1.1 " once
 
   Scenario: Records an unfinished attempt left from the same commit are discarded, and the release carries only its own
-    Given the date is "2026-01-01"
+    Given pub exports every object its store holds, as before 0.9
+    And the date is "2026-01-01"
     And git refuses commits
     And a prepare has failed and undone itself
     And the date is "2026-01-02"
