@@ -129,6 +129,11 @@ def set_manifest(pkg, version: str):
     pkg.commit("tamper with the version")
 
 
+@given(parsers.parse('the pub installed says it is "{version}"'))
+def pub_version(pkg, version: str):
+    pkg.standins.add("pub", out=f"pub {version}\n")
+
+
 @when("pub is not available")
 def no_pub(pkg):
     pkg.without_pub()

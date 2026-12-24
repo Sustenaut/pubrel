@@ -27,6 +27,17 @@ Feature: A release is cut from main as a pull request
       | pyproject       |
       | npm             |
 
+  Scenario: A pub it was not tested with is refused, naming one to install
+    Given a cargo package released at version "0.1.0"
+    And the unreleased changes "fixed" pushed to main
+    And the pub installed says it is "0.10.0"
+    When I run "pubrel prepare"
+    Then it fails
+    And stderr mentions "pubrel drives a released pub from 0.1 to 0.9"
+    And stderr mentions "pub 0.10.0"
+    And stderr mentions "--tag v0.9.0 publet-cli"
+    And this clone has no branch "release/v0.1.1"
+
   Scenario: A workspace's internal dependencies move with it
     Given a cargo-workspace package released at version "0.1.0"
     And the unreleased changes "fixed" pushed to main
