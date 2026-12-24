@@ -18,7 +18,7 @@
       {
         "crate": "publet-cli",
         "git": "https://github.com/Sustenaut/publet",
-        "tag": "v0.8.0"
+        "tag": "pub-store-v0.7.0"
       }
     ]
   },
