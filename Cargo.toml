@@ -26,6 +26,15 @@ semver = "1"
 serde_json = "1"
 toml_edit = "0.22"
 
+# What pubdep reads (its README, "Rules"): the crate is one item, and the rules
+# in tests/features are its own. Its tests are those rules, not files' bytes.
+[package.metadata.item]
+tier = 2
+tests = []
+
+[workspace.metadata.pubdep]
+name = "pubrel"
+
 [profile.release]
 overflow-checks = true
 

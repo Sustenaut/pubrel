@@ -168,6 +168,24 @@ def no_key(pkg):
     pkg.commit("name no key")
 
 
+@given("the release key is rotated, and release.json on main names the new one")
+def rotate_key(pkg):
+    pkg.retired = pkg.corpus_signs_as()
+    pkg.pub("sign", "--rotate", "--principal=human", "--label=Test", cwd=pkg.root / "corpus")
+    path = pkg.root / "release.json"
+    config = json.loads(path.read_text())
+    config["key"] = pkg.author()
+    path.write_text(json.dumps(config, indent=2))
+    pkg.commit("rotate the release key")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@given("the retired key signs what the corpus publishes")
+def retired_key_signs(pkg):
+    """As someone would who still holds it."""
+    pkg.sign_as(*pkg.retired)
+
+
 @given(parsers.parse('release.json enrols its key for "{login}"'))
 @when(parsers.parse('release.json enrols its key for "{login}"'))
 def enrol_key(pkg, login: str):

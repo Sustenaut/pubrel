@@ -146,6 +146,17 @@ class Package:
         return next(line.split("=", 1)[1] for line in config.splitlines()
                     if line.startswith("author="))
 
+    def corpus_signs_as(self) -> tuple[str, bytes]:
+        """The corpus's author, and its secret key."""
+        return self.author(), (self.root / "corpus" / ".publet" / "signing.key").read_bytes()
+
+    def sign_as(self, author: str, secret: bytes) -> None:
+        """Have the corpus publish as this key."""
+        store = self.root / "corpus" / ".publet"
+        config = store / "config"
+        config.write_text(config.read_text().replace(f"author={self.author()}", f"author={author}"))
+        (store / "signing.key").write_bytes(secret)
+
     def without_pub(self):
         """Make `pub` unrunnable: a stand-in `pub` first on the PATH that
         fails, and $PUB naming nothing."""

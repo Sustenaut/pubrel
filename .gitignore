@@ -13,3 +13,6 @@ __pycache__/
 /models/node_modules/
 /models/.quint/
 _apalache-out/
+
+# What `make links` and `make coverage` write.
+/coverage/
