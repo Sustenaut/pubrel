@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.10.3 is released as v0.10.3 from commit 8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b.",
+      "content": "pubrel 0.11.0 is released as v0.11.0 from commit 5985ac486c8ab650a10ce35901ac2d80ff1f149e.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.10.3",
+            "0.11.0",
             "pubrel --version",
-            "pubrel 0.10.3",
-            "v0.10.3",
-            "8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b"
+            "pubrel 0.11.0",
+            "v0.11.0",
+            "5985ac486c8ab650a10ce35901ac2d80ff1f149e"
           ]
         ]
       },
-      "scope": "the published release v0.10.3 of pubrel",
+      "scope": "the published release v0.11.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b"
+          "revision": "5985ac486c8ab650a10ce35901ac2d80ff1f149e"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.10.3 was released on 2026-12-23 from commit 8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b with these changes.",
+      "content": "pubrel 0.11.0 was released on 2026-12-25 from commit 5985ac486c8ab650a10ce35901ac2d80ff1f149e with these changes.",
       "data": {
         "columns": [
           {
@@ -57,25 +57,37 @@
         ],
         "rows": [
           [
+            "internal",
+            "Move publet-core from 0.3.0 to 0.3.1 in Cargo.lock, and record its publisher in supply-chain/imports.lock."
+          ],
+          [
+            "internal",
+            "CI tests against pub 0.8.0 (publet tag v0.8.0), the newest pub pubrel admits."
+          ],
+          [
             "fixed",
-            "pubrel drives pub 0.8 too (from 0.1 to 0.8): it refused publet's latest release, the one that moves a corpus to a KMS key and attests it; the install hint names publet v0.8.0"
+            "pubrel tag tags the commit that released the version, found from the corpus lock, not the checked-out HEAD, so a re-run of an older or later main run tags the same commit; in GitHub Actions it makes the tag through GitHub's REST API (git/tags, then git/refs), so a re-run at a commit whose workflow files main has since changed is not refused for want of the workflows permission. A shallow checkout is refused."
+          ],
+          [
+            "changed",
+            "`prepare` drives pub 0.9 too. It exports only what a release publishes, so records of a release that was abandoned, or of a prepare that stopped, no longer reach the next one; with an older pub, `prepare` still refuses them."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.10.3 of pubrel",
+      "scope": "the published release v0.11.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b"
+          "revision": "5985ac486c8ab650a10ce35901ac2d80ff1f149e"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.10.3 passed these security checks before release on 2026-12-23.",
+      "content": "pubrel 0.11.0 passed these security checks before release on 2026-12-25.",
       "data": {
         "columns": [
           {
@@ -99,36 +111,36 @@
             "check",
             "advisories, licences, bans and sources",
             "cargo deny --locked check --hide-inclusion-graph",
-            "cargo-deny 0.20.2",
-            "advisories ok, bans ok, licenses ok, sources ok"
+            "cargo-deny 0.22.3",
+            "advisories \u001b[32mok\u001b[0m, bans \u001b[32mok\u001b[0m, licenses \u001b[32mok\u001b[0m, sources \u001b[32mok\u001b[0m"
           ],
           [
             "check",
             "supply-chain audits",
             "cargo vet --locked",
-            "cargo-vet 0.10.2",
+            "cargo-vet 0.10.5",
             "Vetting Succeeded (34 fully audited, 1 partially audited, 24 exempted)"
           ],
           [
             "check",
             "supply-chain report current",
             ".venv/bin/pubrules supply-chain --check pubrel",
-            "pubrules 0.67.0",
+            "pubrules 0.70.0",
             "SUPPLY-CHAIN.md current for pubrel"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.67.0",
-            "audit/pubrel-0.10.3.md: pubrel 0.10.3 audited on 2026-12-23 by pubrules audit prepare (pubrules 0.67.0), judged in Claude Code against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.70.0",
+            "audit/pubrel-0.11.0.md: pubrel 0.11.0 audited on 2026-12-24 by pubrules audit prepare (pubrules 0.70.0) against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "29d9e4e844651b31bd6068413007e75158cdb6e4 (2026-12-22)"
+            "bc59f0e1a3b483937cc168f612e1fee83e0216ec (2026-12-24)"
           ],
           [
             "fact",
@@ -136,22 +148,57 @@
             "grep -o '^\\[imports\\.[a-z-]*' supply-chain/config.toml | cut -d. -f2 | paste -sd, - | sed 's/,/, /g'",
             "",
             "bytecode-alliance, embark-studios, google, isrg, mozilla, zcash"
+          ],
+          [
+            "approval",
+            "approved_by",
+            "",
+            "",
+            "schryer"
+          ],
+          [
+            "approval",
+            "approval",
+            "",
+            "",
+            "https://github.com/Sustenaut/pubrel/actions/runs/51690617866"
+          ],
+          [
+            "approval",
+            "approved_plan",
+            "",
+            "",
+            "2e3e2341e072aa2219e82daf635d42937122dbc11dda3972e12316ea68637376"
+          ],
+          [
+            "approval",
+            "approved_sha",
+            "",
+            "",
+            "5985ac486c8ab650a10ce35901ac2d80ff1f149e"
+          ],
+          [
+            "approval",
+            "cut_sha",
+            "",
+            "",
+            "5985ac486c8ab650a10ce35901ac2d80ff1f149e"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.10.3 of pubrel",
+      "scope": "the published release v0.11.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "8f18cf59b1f04a9a17bab2f3f703f7bee71ce00b"
+          "revision": "5985ac486c8ab650a10ce35901ac2d80ff1f149e"
         }
       ]
     }
   },
-  "created": "2026-12-23T00:00:00Z",
+  "created": "2026-12-25T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

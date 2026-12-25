@@ -271,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "pubrel"
-version = "0.10.3"
+version = "0.11.0"
 dependencies = [
  "publet-core",
  "semver",
