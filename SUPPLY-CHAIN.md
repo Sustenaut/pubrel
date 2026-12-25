@@ -58,8 +58,8 @@ macro (P): code that runs while compiling.
 | `subtle` | 2.6.1 | - | audited by isrg |  |
 | `syn` | 2.0.119 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
 | `syn` | 3.0.10 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `thiserror` | 2.0.21 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `thiserror-impl` | 2.0.21 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `thiserror` | 2.0.24 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `thiserror-impl` | 2.0.24 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
 | `tinyvec` | 1.13.3 | - | audited by mozilla |  |
 | `toml_datetime` | 0.6.11 | - | trusted publisher (epage) | Trusted by Mozilla and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing. |
 | `toml_edit` | 0.22.27 | - | trusted publisher (epage) | Trusted by Mozilla and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing. |
