@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "Move publet-core from 0.3.0 to 0.3.1 in Cargo.lock, and record its publisher in supply-chain/imports.lock."
-}

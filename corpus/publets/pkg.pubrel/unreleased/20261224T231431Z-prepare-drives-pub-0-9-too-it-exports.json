@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "`prepare` drives pub 0.9 too. It exports only what a release publishes, so records of a release that was abandoned, or of a prepare that stopped, no longer reach the next one; with an older pub, `prepare` still refuses them."
-}
