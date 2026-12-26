@@ -1,7 +1,7 @@
 # Search the Quint models in models/ (models/README.md): every property that
 # should hold does, in every state the model can reach, and each rule that is
 # missing on purpose is still caught. Not a required check: the models
-# describe the release flow, and no release is built from them.
+# describe whose signature counts, and no release is built from them.
 name: models
 
 on:
