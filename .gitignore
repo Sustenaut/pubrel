@@ -16,3 +16,6 @@ _apalache-out/
 
 # What `make links` and `make coverage` write.
 /coverage/
+
+# Python's coverage, run by hand.
+.coverage

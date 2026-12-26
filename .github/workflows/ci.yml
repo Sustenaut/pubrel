@@ -23,7 +23,7 @@ jobs:
   # each event, each pubrules' own reusable workflow at the same commit,
   # and `passed` (ci / passed), the check a ruleset requires.
   ci:
-    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@d057bae300bf7033ec5e3fc0122993f120b53fd5 # v0.73.0
+    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@9382312e9d2bc59002fcc963282ffa3d9dab0a2d # v0.75.0
     with:
       plan: |
         {
@@ -111,6 +111,7 @@ jobs:
             "audit": "deny vet"
           }
         }
+      functional: "rules"
       layout: "-Dsonar.sources=src -Dsonar.tests=tests,fuzz"
       tools: "[{\"crate\": \"publet-cli\", \"git\": \"https://github.com/Sustenaut/publet\", \"tag\": \"v0.9.0\"}]"
     secrets: { SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}' }
@@ -136,7 +137,7 @@ jobs:
   label-release:
     needs: [ci, release]
     if: ${{ !cancelled() && needs.ci.result == 'success' && needs.release.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    uses: Sustenaut/pubrules/.github/workflows/release.yml@v0.73.0
+    uses: Sustenaut/pubrules/.github/workflows/release.yml@v0.75.0
     permissions:
       contents: read
       id-token: write

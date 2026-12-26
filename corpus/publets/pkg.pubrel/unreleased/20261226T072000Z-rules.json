@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "Name the rules pubrel keeps on releases and keys, and have CI check that each one's tests run the code it is about"
+}
