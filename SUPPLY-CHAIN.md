@@ -40,7 +40,7 @@ macro (P): code that runs while compiling.
 | `libc` | 0.2.190 | B | not audited (exempt) | Built only on targets where cpufeatures needs it (aarch64 Linux, for sha2), not on x86_64. No full audit in the imported sets as of 2026-10-09; Mozilla's safe-to-deploy deltas reach 0.2.176. |
 | `memchr` | 2.8.3 | - | not audited (exempt) | No full audit in the imported sets as of 2026-10-09; Zcash's safe-to-deploy deltas reach 2.7.5. |
 | `pkg-config` | 0.3.34 | - | audited by mozilla |  |
-| `proc-macro2` | 1.0.109 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `proc-macro2` | 1.0.112 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
 | `publet-core` | 0.3.1 | - | trusted publisher (schryer) | Published by pubrel's own author from the publet repository, where it is developed, fuzzed and released under the same rules as pubrel. |
 | `pubsign` | 0.1.1 | - | trusted publisher (schryer) | First-party, as publet-core is: published by pubrel's own author from Sustenaut/pubsign, whose own supply chain is vetted; it forbids unsafe code. Reaches pubrel through publet-core 0.3, which verifies ML-DSA-87 signatures with it. |
 | `quote` | 1.0.47 | B | audited by mozilla |  |
