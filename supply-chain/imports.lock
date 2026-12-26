@@ -23,7 +23,7 @@ user-login = "dtolnay"
 user-name = "David Tolnay"
 
 [[publisher.proc-macro2]]
-version = "1.0.109"
+version = "1.0.112"
 when = "2026-12-26"
 user-id = 3618
 user-login = "dtolnay"
