@@ -24,6 +24,10 @@ Feature: a key release.json no longer names never signs an accepted release
       | chain | rotate, cut       |
       | later | rotate, sign, cut |
 
+  Scenario: a property that names a rule of pubrel's is one the search shows to hold
+    When the properties that name a rule are read from "key-trust"
+    Then each is searched in this feature under "direct", and there is no such run
+
   Scenario: the rule now still accepts the new key's releases
     When every run of "key-trust" under "direct" is searched for one that breaks "newKeyNeverAccepted"
     Then there is such a run

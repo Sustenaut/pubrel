@@ -10,6 +10,9 @@
   ],
   "ci": {
     "cron": "41 3 * * *",
+    "with": {
+      "functional": "rules"
+    },
     "release": {
       "uses": "local",
       "label": true

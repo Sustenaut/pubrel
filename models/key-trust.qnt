@@ -30,6 +30,8 @@ module keys {
     all { r.version <= 4, ok(r, corpus), accepted' = accepted.union(Set(r)), last' = r.version, published' = published.union(Set(r)),
       bad' = or { bad, by != trusted }, trusted' = trusted } }
   action step = any { rotate, sign, cut }
+  // @rule:pubrel.published.retired-key
+  // No key but the one release.json names has had a release accepted.
   val noRetiredKey = not(bad)
   // Broken on purpose: the new key can sign a release at all.
   val newKeyNeverAccepted = accepted.forall(r => r.by != "new")

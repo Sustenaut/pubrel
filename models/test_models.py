@@ -57,6 +57,26 @@ def _search(search: dict, tmp_path: Path, model: str, rules: str, prop: str) -> 
     search.update(printed=printed, found=broken, rules=rules)
 
 
+@when(parsers.parse('the properties that name a rule are read from "{model}"'), target_fixture="named")
+def _named(model: str) -> tuple[str, list[str]]:
+    """The model, and each `val` whose comment has a rule's id (pubdep's README, "Proofs")."""
+    text = (HERE / f"{model}.qnt").read_text(encoding="utf-8")
+    named = re.findall(r"^[ ]*// @rule:\S+\n(?:[ ]*//.*\n)*[ ]*val (\w+)", text, re.M)
+    assert len(named) == text.count("@rule:") > 0, f"{model}.qnt names a rule where no val follows"
+    return model, named
+
+
+@then(parsers.parse('each is searched in this feature under "{rules}", and there is no such run'))
+def _each_searched(named: tuple[str, list[str]], rules: str) -> None:
+    """A claim nothing searches, or that fails under the rules in force, would say too much."""
+    model, properties = named
+    feature = (HERE / "features" / f"{model}.feature").read_text(encoding="utf-8")
+    for prop in properties:
+        searched = (f'When every run of "{model}" under "{rules}" is searched for one that breaks "{prop}"\n'
+                    "    Then there is no such run\n")
+        assert searched in feature, f"no scenario shows that {prop} holds under {rules}"
+
+
 @then("there is no such run")
 def _none(search: dict) -> None:
     assert not search["found"], f"this run breaks it:\n{search['printed']}"
