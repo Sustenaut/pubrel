@@ -33,7 +33,7 @@ Feature: ready says what prepare would release, and whether it may
       And "gh" was not run
 
   @rule:pubrel.ready.plan-hash
-  Rule: A plan's SHA-256 is the plan's alone, whenever its checks ran and whichever commit it came from
+  Rule: A plan's SHA-256 is the plan's alone, whenever its checks ran and from a commit that changes nothing released too
 
     Scenario: --json prints the plan, and its SHA-256 is that of the plan's canonical JSON
       Given release.json declares the security check "advisories" that prints "advisories ok" with tool "cargo-deny 9.9.9"
