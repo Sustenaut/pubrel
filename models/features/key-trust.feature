@@ -10,8 +10,8 @@ Feature: a key release.json no longer names never signs an accepted release
 
   Each search is of every state the model can reach, not a sample.
 
-  Scenario: the rule now keeps the retired key out
-    When every run of "key-trust" under "direct" is searched for one that breaks "noRetiredKey"
+  Scenario: the rule now keeps the retired key out, which the model says is a rule of pubrel's
+    When every run of "key-trust" under "direct" is searched for one that breaks a property that names a rule
     Then there is no such run
 
   Scenario Outline: the search finds the hole in each earlier rule
@@ -23,10 +23,6 @@ Feature: a key release.json no longer names never signs an accepted release
       | rules | steps             |
       | chain | rotate, cut       |
       | later | rotate, sign, cut |
-
-  Scenario: a property that names a rule of pubrel's is one the search shows to hold
-    When the properties that name a rule are read from "key-trust"
-    Then each is searched in this feature under "direct", and there is no such run
 
   Scenario: the rule now still accepts the new key's releases
     When every run of "key-trust" under "direct" is searched for one that breaks "newKeyNeverAccepted"
