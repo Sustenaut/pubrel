@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "Three older unit tests say what they cover, and the README says that only output a program reads is an interface"
+}
