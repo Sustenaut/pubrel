@@ -559,12 +559,19 @@ suggestion, which is never recorded by itself:
 | a public name came, went, or has another signature | `added`, `removed` or `changed` | `code`, about the code beside it |
 | other code | | `code` |
 | a rule of the crate, or its SPEC | | `rule:ID`, `spec` |
-| only tests, workflows, files the crate is published without, a Markdown file beside the manifest that the code doesn't include and that was there before, or a manifest's comments | `internal` | |
+| only tests, workflows, files the crate is published without, a page beside the manifest, or a manifest's comments | `internal` | |
 | another file, or another key of the crate's manifest, or of the workspace's where the crate takes it | | `file:PATH` |
 | a crate below a program, only by `fixed` or `security` changes | the same changes | |
 | a crate below a program, in another way | | `below:NAME` |
 | a crate below a library, by a break | | `below:NAME` |
 | a dependency from outside the workspace: the version in a program's `Cargo.lock`, or the one a library asks for | | `below:dependencies` |
+
+A page is a Markdown file that was there before, is no licence, and that no Rust
+source of the repository names outside a comment, a `#![doc = include_str!(…)]`,
+or the same above a `mod` or under `#[cfg(doctest)]`. Above a type it counts as
+code, as a derive may print it. One that is taken in without its name, by
+`include_dir!` or a name put together with `concat!`, is not seen: say so
+yourself with `pubrel add`.
 
 - **What it is compared with.** What moved is measured from where the branch
   left `BASE`. What to call it is measured against the crate's last release:

@@ -1171,23 +1171,38 @@ pub fn quiet_path(path: &Path) -> bool {
 }
 
 /// Whether a file of a crate, by its path in it, is a page to read and no part
-/// of the program: a Markdown file beside the manifest that no line of the
-/// crate's `sources` names, but for a comment or one that makes it docs.
+/// of the program: a Markdown file beside the manifest, no licence, that no
+/// line of `sources` names, but for a comment or one that only makes it docs.
 #[must_use]
 pub fn only_read<'a>(path: &Path, sources: impl IntoIterator<Item = &'a str>) -> bool {
     let Some(name) = path.to_str().filter(|p| !p.contains(['/', '\\'])) else {
         return false;
     };
-    let names = |line: &str| {
-        let line = line.trim_start();
-        let docs = ["#![doc = include_str!(", "#[doc = include_str!("]
-            .iter()
-            .any(|open| line.starts_with(open))
-            && line.ends_with(")]");
-        line.contains(name) && !line.starts_with("//") && !docs
-    };
+    let terms = ["LICENSE", "LICENCE", "COPYING", "NOTICE"];
     path.extension().is_some_and(|e| e == "md")
-        && !sources.into_iter().flat_map(str::lines).any(names)
+        && !terms.iter().any(|t| name.to_uppercase().starts_with(t))
+        && !sources.into_iter().any(|source| takes_in(source, name))
+}
+
+/// Whether a source names a page anywhere but in a comment or where it is docs
+/// and nothing else. What documents a type is read by its derives, so only a
+/// crate, a module, or an item that is there for its examples has such docs.
+fn takes_in(source: &str, page: &str) -> bool {
+    let lines: Vec<&str> = source.lines().map(str::trim).collect();
+    lines.iter().enumerate().any(|(at, line)| {
+        if !line.contains(page) || line.starts_with("//") {
+            return false;
+        }
+        let docs = |open: &str| line.starts_with(open) && line.ends_with(")]");
+        if docs("#![doc = include_str!(") {
+            return false;
+        }
+        let before = at.checked_sub(1).map_or("", |i| lines[i]);
+        let after = lines.get(at + 1).copied().unwrap_or_default();
+        let module =
+            !before.starts_with("#[") && ["mod ", "pub mod "].iter().any(|m| after.starts_with(m));
+        !(docs("#[doc = include_str!(") && (module || before == "#[cfg(doctest)]"))
+    })
 }
 
 #[cfg(test)]
@@ -1280,7 +1295,7 @@ mod tests {
         }
     }
 
-    // covers: propose::only_read
+    // covers: propose::only_read, propose::takes_in
     #[test]
     fn a_page_the_code_takes_in_is_part_of_the_program() {
         for (path, source, read) in [
@@ -1292,8 +1307,23 @@ mod tests {
             ),
             (
                 "README.md",
-                "  #[doc = include_str!(\"../README.md\")]",
+                "#[cfg(doctest)]\n#[doc = include_str!(\"../README.md\")]\nstruct R;",
                 true,
+            ),
+            (
+                "TESTING.md",
+                "/// How.\n  #[doc = include_str!(\"../TESTING.md\")]\n  pub mod testing {}",
+                true,
+            ),
+            (
+                "TESTING.md",
+                "#[shown]\n#[doc = include_str!(\"../TESTING.md\")]\nmod testing {}",
+                false,
+            ),
+            (
+                "USAGE.md",
+                "#[derive(JsonSchema)]\n#[doc = include_str!(\"../USAGE.md\")]\nstruct U;",
+                false,
             ),
             ("README.md", "  // as README.md says", true),
             (
@@ -1308,6 +1338,9 @@ mod tests {
             ),
             ("docs/USAGE.md", "", false),
             ("LICENSE", "", false),
+            ("LICENSE.md", "", false),
+            ("Licence-MIT.md", "", false),
+            ("NOTICE.md", "", false),
             ("names.txt", "", false),
         ] {
             assert_eq!(

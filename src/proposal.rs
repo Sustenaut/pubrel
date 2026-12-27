@@ -295,28 +295,26 @@ impl Branch {
         Ok(out)
     }
 
-    /// Whether a page of a crate was there before and still is, and the crate's
-    /// own code takes it in nowhere. One that came or went is for a person to
+    /// Whether a page of a crate was there before and still is, and no code of
+    /// the repository takes it in. One that came or went is for a person to
     /// name: a crate that ships its docs at last is a fix to who reads them.
     fn reworded(&self, cfg: &Config, page: &str) -> Result<bool, String> {
         if at(cfg, &self.base, page).is_none() || !cfg.root.join(page).is_file() {
             return Ok(false);
         }
-        let dir = PathBuf::from(cfg.manifest_dir());
         let listed = git(&cfg.root, &["ls-files", "-z", "--", "*.rs"])?;
         let mut sources = Vec::new();
-        for path in listed.split('\0').map(Path::new) {
-            let Ok(inside) = path.strip_prefix(&dir) else {
-                continue;
-            };
-            if !inside.as_os_str().is_empty() && !propose::quiet_path(inside) {
-                let read = std::fs::read_to_string(cfg.root.join(path));
+        for path in listed.split_terminator('\0').map(Path::new) {
+            let file = cfg.root.join(path);
+            // git lists a file until its removal is staged.
+            if !propose::quiet_path(path) && file.exists() {
+                let read = std::fs::read_to_string(file);
                 sources.push(read.map_err(|e| format!("{}: {e}", path.display()))?);
             }
         }
-        let page = Path::new(page)
-            .strip_prefix(&dir)
-            .unwrap_or(Path::new(page));
+        let dir = cfg.manifest_dir();
+        let page = Path::new(page);
+        let page = page.strip_prefix(dir).unwrap_or(page);
         Ok(propose::only_read(page, sources.iter().map(String::as_str)))
     }
 

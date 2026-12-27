@@ -689,6 +689,11 @@ def begins_on_main(pkg, path: str, text: str):
     pkg.git("push", "-q", "origin", "main")
 
 
+@when(parsers.parse('"{path}" is deleted and not staged'))
+def deleted_unstaged(pkg, path: str):
+    (pkg.root / path).unlink()
+
+
 @when("a branch starts")
 def branch_starts(pkg):
     pkg.git("checkout", "-q", "-b", "feature")
