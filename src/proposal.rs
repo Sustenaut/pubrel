@@ -11,6 +11,7 @@ use crate::manifest::Kind;
 use crate::order::{self, Member};
 use crate::propose::{self, Lower, Moved, Note, Other, Package, Proposal, Question, Waiting};
 use crate::record::{self, Calculated, Change, Config, Origin};
+use crate::withdraw::git;
 use crate::{api, at, fragment_names, fragment_names_at, lock_text, packages, record_change, run};
 
 /// How `propose` was asked.
@@ -281,14 +282,40 @@ impl Branch {
             if !own || read || made || changed == "Cargo.lock" {
                 continue;
             }
+            let quiet = propose::quiet_path(inside.unwrap_or(path))
+                || inside.is_some_and(|inside| propose::left_out(&now, inside))
+                || (inside.is_some_and(|inside| propose::only_read(inside, []))
+                    && self.reworded(cfg, changed)?);
             out.push(Other {
                 path: changed.clone(),
                 what: String::new(),
-                quiet: propose::quiet_path(inside.unwrap_or(path))
-                    || inside.is_some_and(|inside| propose::left_out(&now, inside)),
+                quiet,
             });
         }
         Ok(out)
+    }
+
+    /// Whether a page of a crate was there before and still is, and no code of
+    /// the repository takes it in. One that came or went is for a person to
+    /// name: a crate that ships its docs at last is a fix to who reads them.
+    fn reworded(&self, cfg: &Config, page: &str) -> Result<bool, String> {
+        if at(cfg, &self.base, page).is_none() || !cfg.root.join(page).is_file() {
+            return Ok(false);
+        }
+        let listed = git(&cfg.root, &["ls-files", "-z", "--", "*.rs"])?;
+        let mut sources = Vec::new();
+        for path in listed.split_terminator('\0').map(Path::new) {
+            let file = cfg.root.join(path);
+            // git lists a file until its removal is staged.
+            if !propose::quiet_path(path) && file.exists() {
+                let read = std::fs::read_to_string(file);
+                sources.push(read.map_err(|e| format!("{}: {e}", path.display()))?);
+            }
+        }
+        let dir = cfg.manifest_dir();
+        let page = Path::new(page);
+        let page = page.strip_prefix(dir).unwrap_or(page);
+        Ok(propose::only_read(page, sources.iter().map(String::as_str)))
     }
 
     /// The dependencies from outside that moved for a crate's users. A lock
@@ -531,6 +558,14 @@ fn ask(question: &Question, packages: &str, several: bool) {
     if let Some(suggest) = &question.suggest {
         let add = answer(packages, &question.name, suggest, several);
         println!("    for example: {add}");
+    } else if question.name == "code" {
+        let blank = Change {
+            category: "CATEGORY".to_owned(),
+            change: "WHAT IT DOES NOW".to_owned(),
+        };
+        let add = answer(packages, &question.name, &blank, several);
+        println!("    answer with: {add}");
+        println!("    the category is internal only if it does all that it did, and no more");
     }
 }
 

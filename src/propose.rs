@@ -180,8 +180,8 @@ pub struct Other {
     pub path: String,
     /// What moved in it, where that is known: the keys of a manifest.
     pub what: String,
-    /// Whether nothing in it can reach a user: a test, a workflow, or a
-    /// comment in a manifest.
+    /// Whether nothing in it can change what a user runs: a test, a workflow,
+    /// a page to read, or a comment in a manifest.
     pub quiet: bool,
 }
 
@@ -273,7 +273,8 @@ pub struct Question {
     /// What is asked.
     pub ask: String,
     /// A note that may answer it, never written for the author. None for one
-    /// that waits for another crate's questions.
+    /// that waits for another crate's questions, and for `code`: what other
+    /// code does now is seldom nothing, and nothing here hints at it.
     pub suggest: Option<Change>,
     /// Whether every package asked it is asked about the same thing, which
     /// lies outside them, and not about its own code, files or exports.
@@ -349,7 +350,7 @@ fn settle_with(waiting: &[Waiting], out: &mut Proposal) {
     }));
 }
 
-/// The note for a change to files that reach no user.
+/// The note for a change to files that change nothing a user runs.
 fn quiet(package: &Package, out: &mut Proposal) {
     if package.others.is_empty() {
         return;
@@ -777,7 +778,7 @@ fn code(base: &Moved, out: &mut Proposal) {
     out.questions.push(Question {
         name: "code".to_owned(),
         ask,
-        suggest: Some(change("internal", "The rest of the code does what it did")),
+        suggest: None,
         shared: false,
         tested: Vec::new(),
     });
@@ -1169,6 +1170,41 @@ pub fn quiet_path(path: &Path) -> bool {
     path.extension().is_some_and(|e| e == "feature")
 }
 
+/// Whether a file of a crate, by its path in it, is a page to read and no part
+/// of the program: a Markdown file beside the manifest, no licence, that no
+/// line of `sources` names, but for a comment or one that only makes it docs.
+#[must_use]
+pub fn only_read<'a>(path: &Path, sources: impl IntoIterator<Item = &'a str>) -> bool {
+    let Some(name) = path.to_str().filter(|p| !p.contains(['/', '\\'])) else {
+        return false;
+    };
+    let terms = ["LICENSE", "LICENCE", "COPYING", "NOTICE"];
+    path.extension().is_some_and(|e| e == "md")
+        && !terms.iter().any(|t| name.to_uppercase().starts_with(t))
+        && !sources.into_iter().any(|source| takes_in(source, name))
+}
+
+/// Whether a source names a page anywhere but in a comment or where it is docs
+/// and nothing else. What documents a type is read by its derives, so only a
+/// crate, a module, or an item that is there for its examples has such docs.
+fn takes_in(source: &str, page: &str) -> bool {
+    let lines: Vec<&str> = source.lines().map(str::trim).collect();
+    lines.iter().enumerate().any(|(at, line)| {
+        if !line.contains(page) || line.starts_with("//") {
+            return false;
+        }
+        let docs = |open: &str| line.starts_with(open) && line.ends_with(")]");
+        if docs("#![doc = include_str!(") {
+            return false;
+        }
+        let before = at.checked_sub(1).map_or("", |i| lines[i]);
+        let after = lines.get(at + 1).copied().unwrap_or_default();
+        let module =
+            !before.starts_with("#[") && ["mod ", "pub mod "].iter().any(|m| after.starts_with(m));
+        !(docs("#[doc = include_str!(") && (module || before == "#[cfg(doctest)]"))
+    })
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -1256,6 +1292,62 @@ mod tests {
             ("data.json", false),
         ] {
             assert_eq!(quiet_path(Path::new(path)), quiet, "{path}");
+        }
+    }
+
+    // covers: propose::only_read, propose::takes_in
+    #[test]
+    fn a_page_the_code_takes_in_is_part_of_the_program() {
+        for (path, source, read) in [
+            ("README.md", "", true),
+            (
+                "README.md",
+                "#![doc = include_str!(\"../README.md\")]",
+                true,
+            ),
+            (
+                "README.md",
+                "#[cfg(doctest)]\n#[doc = include_str!(\"../README.md\")]\nstruct R;",
+                true,
+            ),
+            (
+                "TESTING.md",
+                "/// How.\n  #[doc = include_str!(\"../TESTING.md\")]\n  pub mod testing {}",
+                true,
+            ),
+            (
+                "TESTING.md",
+                "#[shown]\n#[doc = include_str!(\"../TESTING.md\")]\nmod testing {}",
+                false,
+            ),
+            (
+                "USAGE.md",
+                "#[derive(JsonSchema)]\n#[doc = include_str!(\"../USAGE.md\")]\nstruct U;",
+                false,
+            ),
+            ("README.md", "  // as README.md says", true),
+            (
+                "USAGE.md",
+                "const HELP: &str = include_str!(\"../USAGE.md\");",
+                false,
+            ),
+            (
+                "USAGE.md",
+                "#![doc = include_str!(\"../USAGE.md\")] const A: &str = \"USAGE.md\";",
+                false,
+            ),
+            ("docs/USAGE.md", "", false),
+            ("LICENSE", "", false),
+            ("LICENSE.md", "", false),
+            ("Licence-MIT.md", "", false),
+            ("NOTICE.md", "", false),
+            ("names.txt", "", false),
+        ] {
+            assert_eq!(
+                only_read(Path::new(path), [source]),
+                read,
+                "{path}: {source}"
+            );
         }
     }
 
