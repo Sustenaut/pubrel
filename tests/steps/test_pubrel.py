@@ -643,6 +643,15 @@ def pubdep_says(pkg, datatable):
         for since, rows in said.items()])
 
 
+@given("pubdep says what moved, and of the rule's answers:")
+def pubdep_says_answers(pkg, docstring):
+    """One crate, `demo`, whose code and one rule moved, asked with its links. The
+    docstring is what the rule has beside its sentence, as JSON."""
+    row = pubdep_row({"crate": "demo", "code": "own", "rule": "added demo.rate: A rate is used as the office gives it"})
+    row["promises"][0].update(json.loads(docstring))
+    pkg.standins.add_turns("pubdep", [{"args": "classify * --json --links", "stdout": json.dumps([row])}])
+
+
 @given("pubdep says nothing moved")
 def pubdep_says_nothing(pkg):
     pkg.standins.add("pubdep", out="[]\n")

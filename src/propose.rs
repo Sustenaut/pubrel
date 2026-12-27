@@ -50,6 +50,18 @@ pub struct Rule {
     pub says: String,
     /// `added`, `changed` or `gone`.
     pub moved: String,
+    /// Its scenarios that ran on a server's answers: none when pubdep was not
+    /// asked, or named none, or when a proof holds the rule for every case.
+    pub tested: Vec<Tested>,
+}
+
+/// A scenario that ran on an answer kept of a server, or on a fault.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tested {
+    /// The scenario.
+    pub scenario: String,
+    /// When its answers were recorded, and the faults its calls met.
+    pub on: Vec<String>,
 }
 
 /// Read what `pubdep classify --json` printed.
@@ -90,12 +102,69 @@ pub fn read(text: &str) -> Result<Vec<Moved>, String> {
                             id: text(rule, "rule")?,
                             says: text(rule, "says")?,
                             moved: text(rule, "moved")?,
+                            tested: tested(rule),
                         })
                     })
                     .collect::<Result<_, String>>()?,
             })
         })
         .collect()
+}
+
+/// The scenarios of a rule that ran on an answer kept of a server, or on a
+/// fault, each as often as it differs. One that names neither may have run on
+/// a fake service, so nothing is said of it, nor of a rule with none that does.
+fn tested(rule: &Value) -> Vec<Tested> {
+    let mut found: Vec<Tested> = Vec::new();
+    if word(rule, "known") != "shown" {
+        return found;
+    }
+    for one in rule["answers"].as_array().into_iter().flatten() {
+        let mut on = Vec::new();
+        if let Some(replays) = one.get("replays") {
+            on.push(if word(replays, "source") == "written" {
+                "written by hand".to_owned()
+            } else {
+                let day = word(replays, "at").split('T').next().unwrap_or_default();
+                format!("recorded {day}")
+            });
+        }
+        on.extend(one["faults"].as_array().into_iter().flatten().map(fault));
+        let row = Tested {
+            scenario: word(one, "scenario").to_owned(),
+            on,
+        };
+        if !row.on.is_empty() && !found.contains(&row) {
+            found.push(row);
+        }
+    }
+    found
+}
+
+fn word<'a>(of: &'a Value, key: &str) -> &'a str {
+    of[key].as_str().unwrap_or_default()
+}
+
+/// A fault that a call met, in words. The effects are those of integrations'
+/// `Faulty`.
+fn fault(of: &Value) -> String {
+    let on = word(of, "on");
+    let effect = word(of, "effect");
+    let said = match effect.split(' ').next().unwrap_or_default() {
+        "no-answer" => format!("no answer from {on}"),
+        "slow" => format!("a slow answer from {on}"),
+        "malformed" => format!("an answer from {on} that can't be read"),
+        "timeout" => format!("{on} did not finish in time"),
+        "not-installed" => format!("{on} not installed"),
+        _ => format!("{effect} from {on}"),
+    };
+    let nth = word(of, "nth");
+    match nth.split_once(' ') {
+        Some((_, count)) => format!("{said}, after call {count}"),
+        None if nth.is_empty() => said,
+        None if nth == "first" => format!("{said}, on the first call"),
+        None => format!("{said}, on call {nth}"),
+    }
 }
 
 fn list<'a>(of: &'a Value, key: &str) -> Result<&'a Vec<Value>, String> {
@@ -209,6 +278,8 @@ pub struct Question {
     /// Whether every package asked it is asked about the same thing, which
     /// lies outside them, and not about its own code, files or exports.
     pub shared: bool,
+    /// For a rule, the scenarios that ran on a server's answers.
+    pub tested: Vec<Tested>,
 }
 
 /// What a branch's changes to a package come to.
@@ -274,6 +345,7 @@ fn settle_with(waiting: &[Waiting], out: &mut Proposal) {
         ),
         suggest: Some(note.change),
         shared: false,
+        tested: Vec::new(),
     }));
 }
 
@@ -307,6 +379,7 @@ fn files(package: &Package, out: &mut Proposal) {
                 format!("`{}` changed{what}", other.path),
             )),
             shared: false,
+            tested: Vec::new(),
         });
     }
 }
@@ -483,6 +556,7 @@ fn names(package: &Package, base: &Moved, out: &mut Proposal) {
                 ),
                 suggest: Some(change("changed", "what its interface lost or gained")),
                 shared: false,
+                tested: Vec::new(),
             });
             return;
         }
@@ -555,6 +629,25 @@ fn names(package: &Package, base: &Moved, out: &mut Proposal) {
     }
 }
 
+/// A rule's sentence, and the scenarios it was shown with where a server's
+/// answers are part of them: it may answer otherwise than it did.
+fn promised(rule: &Rule) -> String {
+    let mut names: Vec<&str> = Vec::new();
+    for one in &rule.tested {
+        if !names.contains(&one.scenario.as_str()) {
+            names.push(&one.scenario);
+        }
+    }
+    if names.is_empty() || rule.moved == "gone" {
+        return rule.says.clone();
+    }
+    format!(
+        "{}. Partly proved, for these answers: {}",
+        rule.says.trim_end_matches('.'),
+        names.join("; ")
+    )
+}
+
 fn promises(base: &Moved, out: &mut Proposal) {
     let moved = base.code != "same";
     for rule in &base.rules {
@@ -569,8 +662,13 @@ fn promises(base: &Moved, out: &mut Proposal) {
         out.questions.push(Question {
             name: format!("rule:{}", rule.id),
             ask: format!("{says}: {}", rule.says),
-            suggest: Some(change(category, rule.says.clone())),
+            suggest: Some(change(category, promised(rule))),
             shared: false,
+            tested: if rule.moved == "gone" {
+                Vec::new()
+            } else {
+                rule.tested.clone()
+            },
         });
     }
     if base.contract {
@@ -579,6 +677,7 @@ fn promises(base: &Moved, out: &mut Proposal) {
             ask: "its SPEC or its tier moved: does it promise anything else now?".to_owned(),
             suggest: Some(change("internal", "The SPEC says the same in other words")),
             shared: false,
+            tested: Vec::new(),
         });
     }
 }
@@ -623,6 +722,7 @@ fn below(package: &Package, out: &mut Proposal) {
                 suggest: (!lower.open)
                     .then(|| change("internal", format!("Uses the new {}", lower.name))),
                 shared: !own,
+                tested: Vec::new(),
             });
             continue;
         }
@@ -654,6 +754,7 @@ fn below(package: &Package, out: &mut Proposal) {
                 format!("Uses {}", package.outside.join(", ")),
             )),
             shared: true,
+            tested: Vec::new(),
         });
     }
 }
@@ -678,6 +779,7 @@ fn code(base: &Moved, out: &mut Proposal) {
         ask,
         suggest: Some(change("internal", "The rest of the code does what it did")),
         shared: false,
+        tested: Vec::new(),
     });
 }
 
@@ -709,6 +811,7 @@ fn contradicted(package: &Package, base: &Moved, out: &mut Proposal) {
                     format!("`{gone}` is as it was at the last release"),
                 )),
                 shared: false,
+                tested: Vec::new(),
             });
         }
     }
@@ -739,6 +842,7 @@ fn hold_unless(package: &Package, api: impl Fn(&[&str]) -> Result<(), String>, o
             ask: format!("{}: not settled, since {why}", note.change.change),
             suggest: Some(note.change),
             shared: false,
+            tested: Vec::new(),
         })),
     }
 }

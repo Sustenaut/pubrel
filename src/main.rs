@@ -43,11 +43,13 @@ usage: pubrel <command> [--package NAME]
                           (no bump)
   add --answers NAME[,NAME] CATEGORY CHANGE...
                           the same, answering questions `propose` asks
-  propose BASE [--write] [--json]
+  propose BASE [--links] [--write] [--json]
                           the changes that can be calculated from what this
                           branch moved, and a question for each that can't.
-                          --write records the calculated ones. Cargo
-                          packages only; needs pubdep
+                          --write records the calculated ones; --links
+                          names the recorded answers a rule was tested on,
+                          from coverage/links.json. Cargo packages only;
+                          needs pubdep
   summary [TEXT...]       set the next release's summary, a paragraph shown
                           above its changes; with no text, print it
   next                    the version the unreleased changes imply
@@ -115,10 +117,14 @@ fn main() -> ExitCode {
                 args.retain(|a| a != name);
                 args.len() < before
             };
-            let (write, json) = (flag("--write"), flag("--json"));
+            let show = proposal::Flags {
+                write: flag("--write"),
+                json: flag("--json"),
+                links: flag("--links"),
+            };
             args.get(1).map_or_else(
-                || Err("usage: pubrel propose BASE [--write] [--json]".to_owned()),
-                |base| proposal::command(base, package, write, json),
+                || Err("usage: pubrel propose BASE [--links] [--write] [--json]".to_owned()),
+                |base| proposal::command(base, package, &show),
             )
         }
         Some("summary") => summary(&args[1..], package),
