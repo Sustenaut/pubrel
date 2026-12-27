@@ -641,9 +641,16 @@ def waiting_on_main(pkg, category: str, change: str):
 @given(parsers.parse('release.json counts "{path}" as code'))
 def counts_as_code(pkg, path: str):
     config = json.loads((pkg.root / "release.json").read_text())
-    config["code"].append(path)
+    config.get("packages", [config])[0]["code"].append(path)
     (pkg.root / "release.json").write_text(json.dumps(config, indent=2))
     pkg.commit(f"{path} is code")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@given(parsers.parse('"{path}" on main has "{old}" replaced by "{new}"'))
+def replaced_on_main(pkg, path: str, old: str, new: str):
+    replaced(pkg, path, old, new)
+    pkg.commit(f"change {path}")
     pkg.git("push", "-q", "origin", "main")
 
 

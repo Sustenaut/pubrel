@@ -170,6 +170,8 @@ impl Waiting {
 pub struct Package {
     /// Whether other crates can use it.
     pub library: bool,
+    /// Whether it builds a program. A crate can be both.
+    pub program: bool,
     /// What moved since the base, or nothing.
     pub since_base: Option<Moved>,
     /// What moved since the last release, or why that isn't known.
@@ -304,8 +306,10 @@ fn files(package: &Package, out: &mut Proposal) {
     }
 }
 
-/// The path of a public item, without its crate: `Refusal::LeftOut` for
-/// `pub demo::Refusal::LeftOut`. `None` for an `impl`, or a line not known.
+/// The path of a public item, without its crate or what its types are given:
+/// `Refusal::LeftOut` for `pub demo::Refusal::LeftOut`, `Shut::len` for
+/// `pub fn demo::Shut<u8>::len(&self)`. `None` for an `impl`, or a line not
+/// known.
 fn item(line: &str) -> Option<String> {
     let mut rest = line;
     while rest.starts_with("#[") {
@@ -313,23 +317,57 @@ fn item(line: &str) -> Option<String> {
     }
     rest = rest.strip_prefix("pub ")?;
     loop {
-        let bytes = rest.as_bytes();
-        let mut end = 0;
-        while let Some(c) = bytes.get(end) {
-            if c.is_ascii_alphanumeric() || *c == b'_' || !c.is_ascii() {
-                end += 1;
-            } else if rest.get(end..end + 2) == Some("::") {
-                end += 2;
-            } else {
-                break;
-            }
-        }
-        let path = rest.get(..end)?;
+        let (path, after) = path(rest);
         if let Some((_, inside)) = path.split_once("::") {
             return Some(inside.to_owned());
         }
-        rest = rest.get(end..)?.strip_prefix(' ')?;
+        rest = after.strip_prefix(' ')?;
     }
+}
+
+/// The path that `text` starts with, without its `<...>`, and what follows.
+fn path(text: &str) -> (String, &str) {
+    let mut path = String::new();
+    let mut rest = text;
+    loop {
+        let end = rest
+            .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .unwrap_or(rest.len());
+        let (name, after) = rest.split_at(end);
+        path.push_str(name);
+        rest = after;
+        if !path.is_empty() && rest.starts_with('<') {
+            rest = past_generics(rest);
+        }
+        match rest.strip_prefix("::") {
+            Some(after) if !path.is_empty() => {
+                path.push_str("::");
+                rest = after;
+            }
+            _ => return (path, rest),
+        }
+    }
+}
+
+/// What follows the balanced `<...>` that `text` starts with. The `>` of a
+/// `->` closes nothing.
+fn past_generics(text: &str) -> &str {
+    let mut depth = 0_usize;
+    let mut before = ' ';
+    for (at, c) in text.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' if before != '-' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return text.get(at + 1..).unwrap_or_default();
+                }
+            }
+            _ => {}
+        }
+        before = c;
+    }
+    ""
 }
 
 /// An interface's change by the paths of its items.
@@ -496,6 +534,8 @@ fn names(package: &Package, base: &Moved, out: &mut Proposal) {
     let added: BTreeSet<&str> = added
         .iter()
         .filter(|p| !release.lost.contains_key(*p) && !release.breaking.contains_key(*p))
+        // What the base had already was changed here, not added.
+        .filter(|p| !here.lost.contains_key(*p))
         .map(String::as_str)
         .collect();
     if !added.is_empty() {
@@ -545,10 +585,11 @@ fn below(package: &Package, out: &mut Proposal) {
             .notes
             .iter()
             .all(|n| matches!(n.category.as_str(), "fixed" | "security" | "internal"));
-        if package.library && !breaks && !lower.open {
+        let only_library = package.library && !package.program;
+        if only_library && !breaks && !lower.open {
             continue; // its users get the other crate by its own version
         }
-        if package.library || lower.open || !plain {
+        if only_library || lower.open || !plain {
             let why = if package.library && breaks {
                 format!(
                     "{} broke, and what this crate re-exports of it broke too",
@@ -627,35 +668,32 @@ fn code(base: &Moved, out: &mut Proposal) {
     });
 }
 
-/// A waiting note, from before this branch, that names something this branch
-/// takes away.
+/// A waiting note, from before this branch, that this branch makes untrue: it
+/// says something was added that goes, or was removed that comes back.
 fn contradicted(package: &Package, base: &Moved, out: &mut Proposal) {
     let here = Names::of(base);
-    for waiting in package
-        .waiting
-        .iter()
-        .filter(|w| !w.mine && w.change.category == "added")
-    {
-        let gone = here
-            .lost
-            .keys()
-            .filter(|p| !here.gained.contains_key(*p))
-            .find(|p| {
-                let last = p.rsplit("::").next().unwrap_or(p);
-                [p.as_str(), last]
-                    .iter()
-                    .any(|n| waiting.change.change.contains(&format!("`{n}`")))
-            });
+    for waiting in package.waiting.iter().filter(|w| !w.mine) {
+        let (gone, kept, said, now) = match waiting.change.category.as_str() {
+            "added" => (&here.lost, &here.gained, "added", "takes away"),
+            "removed" => (&here.gained, &here.lost, "removed", "brings back"),
+            _ => continue,
+        };
+        let gone = gone.keys().filter(|p| !kept.contains_key(*p)).find(|p| {
+            let last = p.rsplit("::").next().unwrap_or(p);
+            [p.as_str(), last]
+                .iter()
+                .any(|n| waiting.change.change.contains(&format!("`{n}`")))
+        });
         if let Some(gone) = gone {
             out.questions.push(Question {
                 name: format!("note:{}", waiting.file),
                 ask: format!(
-                    "it says `{gone}` was added, which this branch takes away before any release: \
+                    "it says `{gone}` was {said}, which this branch {now} before any release: \
                      correct or delete it"
                 ),
                 suggest: Some(change(
                     "internal",
-                    format!("`{gone}` went before it was released"),
+                    format!("`{gone}` is as it was at the last release"),
                 )),
             });
         }
@@ -665,8 +703,10 @@ fn contradicted(package: &Package, base: &Moved, out: &mut Proposal) {
 /// A library's notes are settled only when its public API was checked at the
 /// level they claim, since pubdep can't see every break.
 fn hold_unless(package: &Package, api: impl Fn(&[&str]) -> Result<(), String>, out: &mut Proposal) {
-    let (held, kept): (Vec<Note>, Vec<Note>) =
-        out.notes.drain(..).partition(|note| note.from != "files");
+    let (held, kept): (Vec<Note>, Vec<Note>) = out
+        .notes
+        .drain(..)
+        .partition(|note| note.from.starts_with("names:"));
     out.notes = kept;
     if held.is_empty() {
         return;
@@ -854,12 +894,48 @@ pub fn manifest_keys(before: &str, now: &str) -> Result<Vec<String>, String> {
                 .iter()
                 .any(|table| k.starts_with(table));
             let lints = k.starts_with("lints.") || k.starts_with("workspace.lints.");
+            // Which crates are in the workspace is nothing to a crate's users.
+            let shape = [
+                "workspace.members",
+                "workspace.exclude",
+                "workspace.default-members",
+            ]
+            .contains(&k.as_str());
             // A release moves it, and says so itself.
             let own = matches!(k.as_str(), "package.version" | "workspace.package.version");
-            !target && !version && !ours && !lints && !own
+            !target && !version && !ours && !lints && !shape && !own
         })
         .cloned()
         .collect())
+}
+
+/// Of the keys of a workspace's manifest, those that a crate's own manifest
+/// takes from it.
+#[must_use]
+pub fn inherited(keys: Vec<String>, manifest: &str) -> Vec<String> {
+    let Ok(doc) = manifest.parse::<toml_edit::DocumentMut>() else {
+        return keys;
+    };
+    let mut takes = BTreeMap::new();
+    for (key, item) in doc.iter() {
+        flat(key, item, &mut takes);
+    }
+    keys.into_iter()
+        .filter(|key| {
+            let Some(shared) = key.strip_prefix("workspace.") else {
+                return false;
+            };
+            takes.keys().any(|own| {
+                own.strip_suffix(".workspace").is_some_and(|own| {
+                    // [target.X.dependencies] takes from [workspace.dependencies] too.
+                    let own = own
+                        .find("dependencies.")
+                        .map_or(own, |at| own.get(at..).unwrap_or(own));
+                    shared == own || shared.starts_with(&format!("{own}."))
+                })
+            })
+        })
+        .collect()
 }
 
 fn flat(key: &str, item: &toml_edit::Item, out: &mut BTreeMap<String, String>) {
@@ -949,21 +1025,29 @@ pub fn names_library(manifest: &str) -> bool {
         .is_ok_and(|doc| doc.contains_key("lib"))
 }
 
-/// Whether a file by its path in the crate alone can reach no user: tests, benches,
-/// examples and workflows.
+/// Whether a crate builds a program: `dir` holds its sources.
+#[must_use]
+pub fn builds_program(dir: &Path, manifest: &str) -> bool {
+    let named = manifest
+        .parse::<toml_edit::DocumentMut>()
+        .is_ok_and(|doc| doc.contains_key("bin"));
+    named || dir.join("src/main.rs").exists() || dir.join("src/bin").exists()
+}
+
+/// Whether a file by its path alone can reach no user: a test, a benchmark,
+/// an example, a workflow or a feature. One under `src` can: the crate may
+/// build it in, whatever its folder is called.
 #[must_use]
 pub fn quiet_path(path: &Path) -> bool {
+    let folders = path.parent().into_iter().flat_map(Path::components);
+    for folder in folders.filter_map(|one| one.as_os_str().to_str()) {
+        match folder {
+            "src" => return false,
+            "tests" | "benches" | "examples" | ".github" => return true,
+            _ => {}
+        }
+    }
     path.extension().is_some_and(|e| e == "feature")
-        || path
-            .parent()
-            .into_iter()
-            .flat_map(Path::components)
-            .any(|part| {
-                matches!(
-                    part.as_os_str().to_str(),
-                    Some("tests" | "benches" | "examples" | ".github")
-                )
-            })
 }
 
 #[cfg(test)]
@@ -982,6 +1066,13 @@ mod tests {
             ("pub type demo::A = u8", Some("A")),
             ("pub macro demo::mac!", Some("mac")),
             ("pub unsafe c fn demo::T::k(&self)", Some("T::k")),
+            ("pub fn demo::S<demo::O>::len(&self)", Some("S::len")),
+            (
+                "pub fn demo::S<fn() -> u8, V<T>>::m::g<T>(T)",
+                Some("S::m::g"),
+            ),
+            ("pub demo::S<T>::x: u8", Some("S::x")),
+            ("pub fn <demo::S as demo::T>::f()", None),
             ("impl demo::T for demo::S", None),
             ("pub mod demo", None),
         ] {
@@ -1009,6 +1100,40 @@ mod tests {
             .unwrap(),
             ["workspace.dependencies.s.features"]
         );
+    }
+
+    #[test]
+    fn a_crate_takes_only_the_keys_it_names_from_its_workspace() {
+        let keys = [
+            "profile.release.lto",
+            "workspace.package.edition",
+            "workspace.package.rust-version",
+            "workspace.dependencies.s.features",
+            "workspace.dependencies.t.features",
+        ];
+        let own = "[package]\nrust-version.workspace = true\nedition = \"2024\"\n\
+                   [target.'cfg(unix)'.dependencies]\ns = { workspace = true }\n";
+        assert_eq!(
+            inherited(keys.map(str::to_owned).to_vec(), own),
+            [
+                "workspace.package.rust-version",
+                "workspace.dependencies.s.features"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_file_under_src_is_never_quiet() {
+        for (path, quiet) in [
+            ("tests/src/a.json", true),
+            ("examples/a.rs", true),
+            ("reach.feature", true),
+            ("src/examples/default.json", false),
+            ("src/reach.feature", false),
+            ("data.json", false),
+        ] {
+            assert_eq!(quiet_path(Path::new(path)), quiet, "{path}");
+        }
     }
 
     #[test]

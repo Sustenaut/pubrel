@@ -155,14 +155,15 @@ impl Branch {
         };
         let waiting = self.waiting(cfg)?;
         let dir = cfg.root.join(cfg.manifest_dir());
-        let library = is_library(&dir)?;
+        let (library, program) = builds(&dir)?;
         let package = Package {
             library,
+            program,
             others: self.others(cfg)?,
             lower: self.lower(&name, lower)?,
             since_base,
             since_release,
-            outside: self.outside(cfg, &name, library)?,
+            outside: self.outside(cfg, &name, library, program)?,
             waiting,
         };
         let proposal = propose::propose(&package, |categories| {
@@ -219,35 +220,53 @@ impl Branch {
     fn others(&self, cfg: &Config) -> Result<Vec<Other>, String> {
         let dir = PathBuf::from(cfg.manifest_dir());
         let manifest = dir.join("Cargo.toml");
-        let now = std::fs::read_to_string(cfg.root.join(&manifest))
-            .map_err(|e| format!("{}: {e}", manifest.display()))?;
+        let read = |path: &Path| {
+            std::fs::read_to_string(cfg.root.join(path))
+                .map_err(|e| format!("{}: {e}", path.display()))
+        };
+        let now = read(&manifest)?;
         let spec = propose::spec(&now);
+        let workspace = Path::new("Cargo.toml");
         let mut out = Vec::new();
-        for path in self.changed.iter().filter(|p| cfg.owns(p)) {
-            let inside = Path::new(path)
-                .strip_prefix(&dir)
-                .unwrap_or(Path::new(path));
-            let read = inside == Path::new("build.rs")
-                || (inside.starts_with("src") && inside.extension().is_some_and(|e| e == "rs"))
-                || spec.as_deref().is_some_and(|s| inside == Path::new(s));
-            // Written from what is asked about already.
-            let made = inside.file_name().is_some_and(|n| n == "cublets.json")
-                || Path::new(path) == cfg.changelog;
-            if read || made || path == "Cargo.lock" {
+        for changed in &self.changed {
+            let path = Path::new(changed);
+            let own = cfg.owns(changed);
+            if path == manifest || path == workspace {
+                // One that came has no keys to compare: pubdep calls the crate new.
+                let Some(before) = at(cfg, &self.base, changed) else {
+                    continue;
+                };
+                let mut keys = propose::manifest_keys(&before, &read(path)?)?;
+                if path != manifest && !own {
+                    keys = propose::inherited(keys, &now);
+                }
+                if own || !keys.is_empty() {
+                    out.push(Other {
+                        path: changed.clone(),
+                        quiet: keys.is_empty(),
+                        what: keys.join(", "),
+                    });
+                }
                 continue;
             }
-            let mut what = String::new();
-            let mut quiet = propose::quiet_path(inside) || propose::left_out(&now, inside);
-            if Path::new(path) == manifest
-                && let Some(before) = at(cfg, &self.base, path)
-            {
-                what = propose::manifest_keys(&before, &now)?.join(", ");
-                quiet = what.is_empty();
+            // Of what is outside the crate's folder, `include` says nothing.
+            let inside = path.strip_prefix(&dir).ok();
+            let read = inside.is_some_and(|inside| {
+                inside == Path::new("build.rs")
+                    || (inside.starts_with("src") && inside.extension().is_some_and(|e| e == "rs"))
+                    || spec.as_deref().is_some_and(|s| inside == Path::new(s))
+            });
+            // Written from what is asked about already.
+            let made =
+                path.file_name().is_some_and(|n| n == "cublets.json") || path == cfg.changelog;
+            if !own || read || made || changed == "Cargo.lock" {
+                continue;
             }
             out.push(Other {
-                path: path.clone(),
-                what,
-                quiet,
+                path: changed.clone(),
+                what: String::new(),
+                quiet: propose::quiet_path(inside.unwrap_or(path))
+                    || inside.is_some_and(|inside| propose::left_out(&now, inside)),
             });
         }
         Ok(out)
@@ -255,12 +274,21 @@ impl Branch {
 
     /// The dependencies from outside that moved for a crate's users. A lock
     /// is a program's: a library's users have one of their own.
-    fn outside(&self, cfg: &Config, name: &str, library: bool) -> Result<Vec<String>, String> {
+    fn outside(
+        &self,
+        cfg: &Config,
+        name: &str,
+        library: bool,
+        program: bool,
+    ) -> Result<Vec<String>, String> {
+        let mut out = match &self.locks {
+            Some((before, now)) if program => {
+                propose::outside(before, now, &self.built_with(name))?
+            }
+            _ => Vec::new(),
+        };
         if !library {
-            return match &self.locks {
-                Some((before, now)) => propose::outside(before, now, &self.built_with(name)),
-                None => Ok(Vec::new()),
-            };
+            return Ok(out);
         }
         let manifest = Path::new(&cfg.manifest_dir()).join("Cargo.toml");
         let paths = [
@@ -268,7 +296,7 @@ impl Branch {
             "Cargo.toml".to_owned(),
         ];
         if !paths.iter().any(|p| self.changed.contains(p)) {
-            return Ok(Vec::new());
+            return Ok(out);
         }
         let before = paths
             .each_ref()
@@ -276,10 +304,11 @@ impl Branch {
         let now = paths
             .each_ref()
             .map(|p| std::fs::read_to_string(cfg.root.join(p)).unwrap_or_default());
-        propose::asked(
+        out.extend(propose::asked(
             before.each_ref().map(String::as_str),
             now.each_ref().map(String::as_str),
-        )
+        )?);
+        Ok(out)
     }
 
     /// The workspace's crates that `name` is built with, near or far, itself
@@ -339,11 +368,13 @@ fn kept<'a>(one: &'a Done) -> impl Iterator<Item = &'a Waiting> {
         .filter(|w| w.mine && w.calculated().is_none())
 }
 
-/// Whether other crates can use the crate in `dir`.
-fn is_library(dir: &Path) -> Result<bool, String> {
+/// Whether other crates can use the crate in `dir`, and whether it builds a
+/// program.
+fn builds(dir: &Path) -> Result<(bool, bool), String> {
     let path = dir.join("Cargo.toml");
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(dir.join("src/lib.rs").exists() || propose::names_library(&text))
+    let library = dir.join("src/lib.rs").exists() || propose::names_library(&text);
+    Ok((library, propose::builds_program(dir, &text)))
 }
 
 /// Write the settled notes: a calculated one this branch added is replaced

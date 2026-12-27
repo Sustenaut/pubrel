@@ -559,7 +559,7 @@ is never recorded by itself:
 | other code | | `code` |
 | a rule of the crate, or its SPEC | | `rule:ID`, `spec` |
 | only tests, workflows, files the crate is published without, or a manifest's comments | `internal` | |
-| another file, or another key of the manifest | | `file:PATH` |
+| another file, or another key of the crate's manifest, or of the workspace's where the crate takes it | | `file:PATH` |
 | a crate below a program, only by `fixed` or `security` changes | the same changes | |
 | a crate below a program, in another way | | `below:NAME` |
 | a crate below a library, by a break | | `below:NAME` |
@@ -568,7 +568,7 @@ is never recorded by itself:
 - **What it is compared with.** What moved is measured from where the branch
   left `BASE`. What to call it is measured against the crate's last release:
   a type that came and went between two releases is no removal. A change
-  still waiting for release that says such a type was added is asked about,
+  still waiting for release that this branch makes untrue is asked about,
   as `note:FILE`.
 - **A library** settles its names only when it sets `semver-checks` and
   `cargo-semver-checks` finds no more than they say, as pubdep doesn't see

@@ -52,6 +52,37 @@ Feature: The changes of a branch are calculated from what it moved
       And it prints "calculated changed: `reach` was `pub fn demo::reach()` and is `pub fn demo::reach(u8)`"
       And it does not print "Adds"
 
+    Scenario Outline: A method of a generic type is named as the method, not the type
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved:
+        | since    | crate | code | lost   | gained   |
+        | the base | demo  | own  | <lost> | <gained> |
+        | v0.1.0   | demo  | own  | <lost> | <gained> |
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints "<said>"
+      And it does not print "`Shut`"
+
+      Examples:
+        | lost                                   | gained                                   | said                                  |
+        |                                        | pub fn demo::Shut<demo::Far>::len(&self) | calculated added: Adds `Shut::len`    |
+        | pub fn demo::Shut<demo::Far>::f(&self) |                                          | calculated removed: Removes `Shut::f` |
+        | pub fn demo::Shut<demo::Far>::f(&self) | pub fn demo::Shut<demo::Far>::g(&self)   | calculated added: Adds `Shut::g`      |
+
+    Scenario: A name that main added already is not added again
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And main has "added" "Adds `reach`" waiting for release
+      And pubdep says what moved:
+        | since    | crate | code | lost                 | gained                 |
+        | the base | demo  | own  | pub fn demo::reach() | pub fn demo::reach(u8) |
+        | v0.1.0   | demo  | own  |                      | pub fn demo::reach(u8) |
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it does not print "Adds"
+      And it prints "asks code:"
+
     Scenario: A new variant that breaks its users is changed, not added
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
       And the API breaks
@@ -88,6 +119,19 @@ Feature: The changes of a branch are calculated from what it moved
       And I run "pubrel propose origin/main"
       Then it succeeds
       And it prints "it says `Reach` was added, which this branch takes away before any release"
+
+    Scenario: A change waiting for release that says what came back was removed is asked about
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And main has "removed" "Removes `Reach`" waiting for release
+      And pubdep says what moved:
+        | since    | crate | code | lost | gained                 |
+        | the base | demo  | own  |      | pub struct demo::Reach |
+        | v0.1.0   | demo  | own  |      |                        |
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it does not print "Adds"
+      And it prints "it says `Reach` was removed, which this branch brings back before any release"
 
     Scenario: A crate that was never released settles no name
       Given a released-never cargo package at version "0.1.0"
@@ -192,12 +236,46 @@ Feature: The changes of a branch are calculated from what it moved
         | [features]\nfar = []\n[package]      | asks file:Cargo.toml: Cargo.toml (features.far) changed, and pubdep doesn't read it |
         | [package]\nrust-version = "1.90"     | asks file:Cargo.toml: Cargo.toml (package.rust-version) changed, and pubdep doesn't read it |
 
+    Scenario Outline: A file is quiet by its folder only outside src
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And release.json counts "examples/" as code
+      And pubdep says nothing moved
+      When a branch changes "<file>"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints "<said>"
+
+      Examples:
+        | file                      | said                                                           |
+        | examples/default.json     | calculated internal: Changes no code: `examples/default.json`  |
+        | src/examples/default.json | asks file:src/examples/default.json:                           |
+
+    Scenario Outline: The workspace's manifest is read by its keys, whatever the crate's include says
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "crates/core/Cargo.toml" on main has "[package]" replaced by "[package]\ninclude = ['/src/**/*.rs']\nrust-version.workspace = true"
+      And "Cargo.toml" on main has "[workspace]" replaced by "[workspace.package]\nrust-version = '1.88'\n[profile.release]\noverflow-checks = true\n[workspace]"
+      And release.json counts "<code>" as code
+      And pubdep says nothing moved
+      When a branch starts
+      And "Cargo.toml" has "<old>" replaced by "<new>"
+      And I run "pubrel propose origin/main --json"
+      Then it succeeds
+      And "demo" is asked <asked>
+      And "demo-algo" is asked nothing
+
+      Examples:
+        | code         | old    | new   | asked                   |
+        | Cargo.toml   | true   | false | "file:Cargo.toml" alone |
+        | crates/core/ | true   | false | nothing                 |
+        | crates/core/ | 1.88   | 1.90  | "file:Cargo.toml" alone |
+
     Scenario: A rule's sentence changed and no code did
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
       And pubdep says what moved:
         | since    | crate | code | rule                                           |
         | the base | demo  | same | changed demo.reach: A reach is never negative |
-      When a branch changes "src/reach.feature"
+      And release.json counts "tests/" as code
+      When a branch changes "tests/reach.feature"
       And I run "pubrel propose origin/main"
       Then it succeeds
       And it does not print "calculated"
@@ -236,6 +314,19 @@ Feature: The changes of a branch are calculated from what it moved
         | category | asked                   |
         | fixed    | nothing                 |
         | changed  | "below:demo-algo" alone |
+
+    Scenario: A library that builds a program too takes over a fix below it
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "crates/core/Cargo.toml" on main has "[package]" replaced by "[[bin]]\nname = 'demo'\npath = 'src/lib.rs'\n[package]"
+      And pubdep says what moved:
+        | since    | crate     | code  |
+        | the base | demo      | below |
+        | the base | demo-algo | own   |
+      When a branch changes "crates/algo/src/lib.rs"
+      And I run "pubrel add --package demo-algo --answers code fixed 'an overflow'"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints "calculated fixed: From demo-algo: an overflow"
 
     Scenario: A crate below with an open question is asked about too
       Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
