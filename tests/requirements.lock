@@ -258,8 +258,8 @@ pluggy==1.7.0 \
     --hash=sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8
 pubbase==0.3.0 \
     --hash=sha256:c02e38cbd63b93464e8520414e72b82eeae604a3769d4140c87a0db1c30490c6
-pubdep==0.2.0 \
-    --hash=sha256:887b9ff6ae8a57752d692ad28e5c2c1edf87aaa2a331849cf448b7350f5924b8
+pubdep==0.2.1 \
+    --hash=sha256:3ef4bbd5828cc57e8116b4ba47a055d038631ede10b591ebde4c74a6a62cf6d3
 pubint==0.29.0 \
     --hash=sha256:9676c8046d3b640015f0bf81111a7fdd2c7f4ebf27aeadb8c1ad69a261f30d6c
 pubrules==0.77.0 \
