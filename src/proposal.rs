@@ -247,6 +247,11 @@ impl Branch {
         let now = read(&manifest)?;
         let spec = propose::spec(&now);
         let workspace = Path::new("Cargo.toml");
+        // pubdep says nothing of a crate that the workspace leaves out, nor of
+        // any beside a Python package: that is no word on whether one moved.
+        let name = cfg.crate_name()?;
+        let compared = self.members.iter().any(|m| m.name == name)
+            && !cfg.root.join("pyproject.toml").exists();
         let mut out = Vec::new();
         for changed in &self.changed {
             let path = Path::new(changed);
@@ -283,7 +288,7 @@ impl Branch {
             if !own || is_spec || made || changed == "Cargo.lock" {
                 continue;
             }
-            let quiet = source
+            let quiet = (source && compared)
                 || propose::quiet_path(inside.unwrap_or(path))
                 || inside.is_some_and(|inside| propose::left_out(&now, inside))
                 || (inside.is_some_and(|inside| propose::only_read(inside, []))

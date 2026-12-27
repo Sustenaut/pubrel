@@ -266,9 +266,20 @@ Feature: The changes of a branch are calculated from what it moved
       And it does not print "tested on"
 
       Examples:
-        | known   | held                     |
-        | proved  | Proved in Lean           |
-        | checked | Checked in a Quint model |
+        | known   | held                      |
+        | proved  | Proved of a model in Lean |
+        | checked | Checked in a Quint model  |
+
+    Scenario: What a proof takes for granted is said with it
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"known": "proved", "by": ["rate_kept"], "assumes": "the office answers as it did when its answers were recorded.", "answers": []}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "Proved of a model in Lean: `rate_kept`, assuming that the office answers as it did when its answers were recorded'"
 
     Scenario: A proof that states something else is for a person to read
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
@@ -390,6 +401,28 @@ Feature: The changes of a branch are calculated from what it moved
       Then it succeeds
       And it prints "calculated internal: Changes no code: `src/lib.rs`"
       And it does not print "asks"
+
+    Scenario: A source is asked about where the workspace leaves its crate out, as pubdep does not compare it
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "demo-cli" is a third crate, which uses "demo-algo" too
+      And "crates/demo-cli/Cargo.toml" on main has "algo.workspace = true" replaced by "# none"
+      And "Cargo.toml" on main has "[workspace]" replaced by "[workspace]\nexclude = ['crates/demo-cli']"
+      And pubdep says nothing moved
+      When a branch changes "crates/demo-cli/src/lib.rs"
+      And I run "pubrel propose origin/main --json"
+      Then it succeeds
+      And "demo-cli" is asked "file:crates/demo-cli/src/lib.rs" alone
+
+    Scenario: A source is asked about beside a Python package, which is all that pubdep compares there
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "demo-cli" is a third crate, which uses "demo-algo" too
+      And "crates/demo-cli/Cargo.toml" on main has "algo.workspace = true" replaced by "# none"
+      And "pyproject.toml" on main begins with "[project]\nname = 'demo'"
+      And pubdep says nothing moved
+      When a branch changes "crates/demo-cli/src/lib.rs"
+      And I run "pubrel propose origin/main --json"
+      Then it succeeds
+      And "demo-cli" is asked "file:crates/demo-cli/src/lib.rs" alone
 
     Scenario: A page is settled beside a source whose removal is not staged
       Given a cargo crate released and tagged at "0.1.0", whose API is checked

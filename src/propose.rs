@@ -54,7 +54,8 @@ pub struct Rule {
     /// asked, or named none, or when a proof holds the rule for every case.
     pub tested: Vec<Tested>,
     /// What holds it further than its scenarios do, in words: the theorems
-    /// that prove it, or the properties of a model.
+    /// that prove it or the properties that check it, each of a model and not
+    /// of the code, and what it takes for granted.
     pub held: Option<String>,
     /// Those of them that state something else than they did.
     pub restated: Vec<String>,
@@ -151,12 +152,20 @@ fn tested(rule: &Value) -> Vec<Tested> {
 /// What holds a rule for more than the cases its scenarios name.
 fn held(rule: &Value) -> Option<String> {
     let how = match word(rule, "known") {
-        "proved" => "Proved in Lean",
+        "proved" => "Proved of a model in Lean",
         "checked" => "Checked in a Quint model",
         _ => return None,
     };
     let by = words(rule, "by");
-    (!by.is_empty()).then(|| format!("{how}: {}", quoted(by.iter().map(String::as_str))))
+    if by.is_empty() {
+        return None;
+    }
+    let mut held = format!("{how}: {}", quoted(by.iter().map(String::as_str)));
+    let assumes = word(rule, "assumes").trim_end_matches('.');
+    if !assumes.is_empty() {
+        let _ = write!(held, ", assuming that {assumes}");
+    }
+    Some(held)
 }
 
 fn words(of: &Value, key: &str) -> Vec<String> {
@@ -205,8 +214,8 @@ pub struct Other {
     /// What moved in it, where that is known: the keys of a manifest.
     pub what: String,
     /// Whether nothing in it can change what a user runs: a test, a workflow,
-    /// a page to read, a comment in a manifest, or a source, of which pubdep
-    /// says itself whether it moved.
+    /// a page to read, a comment in a manifest, or a source of a crate that
+    /// pubdep compares, as it says itself whether that moved.
     pub quiet: bool,
 }
 
@@ -693,9 +702,14 @@ fn promises(base: &Moved, out: &mut Proposal) {
         };
         let mut ask = format!("{says}: {}", rule.says);
         if !rule.restated.is_empty() {
+            let (state, they) = if rule.restated.len() == 1 {
+                ("states", "it")
+            } else {
+                ("state", "they")
+            };
             let _ = write!(
                 ask,
-                " ({} states something else than it did: read whether that is less)",
+                " ({} {state} something else than {they} did: read whether that is less)",
                 quoted(rule.restated.iter().map(String::as_str))
             );
         }
