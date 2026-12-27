@@ -368,6 +368,23 @@ def crates_released(make_package, a: str, b: str, version: str):
     return pkg
 
 
+@given(parsers.parse('"{name}" is a third crate, which uses "demo-algo" too'))
+def third_crate(pkg, name: str):
+    crate = pkg.root / "crates" / name
+    (crate / "src").mkdir(parents=True)
+    (crate / "src" / "lib.rs").write_text(f"// {name}\n")
+    (crate / "Cargo.toml").write_text(
+        f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2024"\n\n[dependencies]\nalgo.workspace = true\n')
+    release = pkg.root / "release.json"
+    config = json.loads(release.read_text())
+    config["packages"].append({
+        "name": name, "package": f"pkg.{name}", "tag": "PKG-DEMOFA-10-2026",
+        "manifest": {"kind": "cargo-package", "path": f"crates/{name}/Cargo.toml"}, "code": [f"crates/{name}/"]})
+    release.write_text(json.dumps(config, indent=2))
+    pkg.commit(f"add {name}")
+    pkg.git("push", "-q", "origin", "main")
+
+
 @given("the workspace has a Cargo.lock")
 def workspace_lock(pkg):
     (pkg.root / ".gitignore").write_text("/corpus/.publet/\n/target/\n")
@@ -669,10 +686,27 @@ def is_program(pkg, crate: str):
 
 @given(parsers.parse('"{crate}" uses "{name}", at "{version}" in Cargo.lock on main'))
 def locked_on_main(pkg, name: str, version: str, crate: str):
-    manifest = pkg.root / "Cargo.toml"
-    manifest.write_text(f'{manifest.read_text()}\n[dependencies]\n{name} = "{version.split(".")[0]}"\n')
+    lock_on_main(pkg, name, version, {crate: "Cargo.toml"})
+
+
+@given(parsers.parse('"demo" and "demo-algo" each use "{name}", at "{version}" in Cargo.lock on main'))
+def both_locked_on_main(pkg, name: str, version: str):
+    lock_on_main(pkg, name, version, {"demo": str(Path(pkg.source).parents[1] / "Cargo.toml"),
+                                      "demo-algo": "crates/algo/Cargo.toml"})
+
+
+def lock_on_main(pkg, name: str, version: str, crates: dict[str, str]):
+    """Each crate asks for `name` in its manifest, and the lock has it at `version`."""
+    for path in crates.values():
+        manifest = pkg.root / path
+        text = manifest.read_text()
+        if "[dependencies]\n" not in text:
+            text += "\n[dependencies]\n"
+        manifest.write_text(text.replace("[dependencies]\n", f'[dependencies]\n{name} = "{version.split(".")[0]}"\n'))
+    packages = "".join(
+        f'[[package]]\nname = "{crate}"\nversion = "0.1.0"\ndependencies = ["{name}"]\n\n' for crate in crates)
     (pkg.root / "Cargo.lock").write_text(
-        f'version = 4\n\n[[package]]\nname = "{crate}"\nversion = "0.1.0"\ndependencies = ["{name}"]\n\n'
+        f'version = 4\n\n{packages}'
         f'[[package]]\nname = "{name}"\nversion = "{version}"\nsource = "registry+https://example.org"\n')
     pkg.commit("lock it")
     pkg.git("push", "-q", "origin", "main")

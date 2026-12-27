@@ -575,7 +575,10 @@ is never recorded by itself:
   every break. See [API checks](#api-checks).
 - **Answering.** A question is open until a change this branch records names
   it: `pubrel add --answers code,rule:demo.reach fixed "..."`. `internal` is
-  an answer too.
+  an answer too. A question about what lies below several packages is printed
+  once, under all their names, and `pubrel add --package demo,demo-cli` records
+  its answer for each; a package with another answer gets it alone. What is
+  asked about a package's own code, or what it re-exports, is asked of each.
 - **`--write`** records the calculated changes, and notes in each file what it
   was calculated from. Run again, it replaces or deletes only those of this
   branch that nobody has edited.

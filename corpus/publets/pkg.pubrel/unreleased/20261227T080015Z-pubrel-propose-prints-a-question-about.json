@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrel add --package NAME,NAME` records a change for each package named, and `pubrel propose` prints a question about what lies below several packages once, under all their names"
+}

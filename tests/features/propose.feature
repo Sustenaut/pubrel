@@ -353,6 +353,85 @@ Feature: The changes of a branch are calculated from what it moved
       Then it succeeds
       And it prints "asks below:dependencies: dependencies from outside moved: serde 1.0.1 → 1.0.2"
 
+    Scenario: What moved below two programs is asked once, and answered once for both
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "demo" is a program
+      And "demo-algo" is a program
+      And "demo" and "demo-algo" each use "serde", at "1.0.1" in Cargo.lock on main
+      And pubdep says what moved:
+        | since    | crate     | code  |
+        | the base | demo      | below |
+        | the base | demo-algo | below |
+      When a branch starts
+      And "Cargo.lock" has "1.0.1" replaced by "1.0.2"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints:
+        """
+        demo-algo, demo:
+          asks below:dependencies: dependencies from outside moved: serde 1.0.1 → 1.0.2
+            for example: pubrel add --package demo-algo,demo --answers below:dependencies internal 'Uses serde 1.0.1 → 1.0.2'
+            a package with another answer gets it alone, with its own --package
+        """
+      When I run "pubrel add --package demo-algo,demo --answers below:dependencies internal 'Uses serde 1.0.2'"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints:
+        """
+        demo-algo:
+          written internal: Uses serde 1.0.2
+        demo:
+          written internal: Uses serde 1.0.2
+        """
+
+    Scenario: A break below two libraries is asked of each, as each re-exports what it does
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "demo-far" is a third crate, which uses "demo-algo" too
+      And pubdep says what moved:
+        | since    | crate     | code  |
+        | the base | demo      | below |
+        | the base | demo-far  | below |
+        | the base | demo-algo | own   |
+      When a branch changes "crates/algo/src/lib.rs"
+      And I run "pubrel add --package demo-algo --answers code changed 'the reach'"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints "pubrel add --package demo --answers below:demo-algo"
+      And it prints "pubrel add --package demo-far --answers below:demo-algo"
+
+    Scenario: An open question below two libraries is one thing for both to wait for
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "demo-far" is a third crate, which uses "demo-algo" too
+      And pubdep says what moved:
+        | since    | crate     | code  |
+        | the base | demo      | below |
+        | the base | demo-far  | below |
+        | the base | demo-algo | own   |
+      When a branch changes "crates/algo/src/lib.rs"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints:
+        """
+        demo-algo:
+          asks code: its own code moved, and no rule describes what it does otherwise
+            for example: pubrel add --package demo-algo --answers code internal 'The rest of the code does what it did'
+        demo, demo-far:
+          asks below:demo-algo: demo-algo moved, and a question about it is open: answer that one first, as this one may close with it
+        """
+
+    Scenario: Two packages asked the same about their own code are each asked
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And pubdep says what moved:
+        | since    | crate     | code |
+        | the base | demo      | own  |
+        | the base | demo-algo | own  |
+      When a branch changes "crates/algo/src/lib.rs"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints "pubrel add --package demo-algo --answers code"
+      And it prints "pubrel add --package demo --answers code"
+      And it does not print "demo-algo, demo:"
+
     Scenario Outline: A library's users have a lock of their own, so only the version it asks for reaches them
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
       And "demo" uses "serde", at "1.0.1" in Cargo.lock on main

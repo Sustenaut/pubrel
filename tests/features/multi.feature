@@ -57,6 +57,18 @@ Feature: One repository releases several packages
     Then it fails
     And stderr mentions "several packages (demo, demo-algo)"
 
+  Scenario: One change is recorded for each package named
+    When I run "pubrel add --package demo,demo-algo fixed 'an overflow'"
+    Then it succeeds
+    And it prints "corpus/publets/pkg.demo/unreleased/"
+    And it prints "corpus/publets/pkg.demo-algo/unreleased/"
+
+  Scenario: A change for a package release.json doesn't list is recorded for none
+    When I run "pubrel add --package demo,demo-alg fixed 'an overflow'"
+    Then it fails
+    And stderr mentions "release.json lists no package demo-alg"
+    And the unreleased list of "pkg.demo" is empty
+
   Scenario: next reports every package
     When "demo-algo" records "fixed" "an overflow" on main
     And I run "pubrel next"

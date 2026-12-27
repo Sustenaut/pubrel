@@ -206,6 +206,9 @@ pub struct Question {
     /// A note that may answer it, never written for the author. None for one
     /// that waits for another crate's questions.
     pub suggest: Option<Change>,
+    /// Whether every package asked it is asked about the same thing, which
+    /// lies outside them, and not about its own code, files or exports.
+    pub shared: bool,
 }
 
 /// What a branch's changes to a package come to.
@@ -270,6 +273,7 @@ fn settle_with(waiting: &[Waiting], out: &mut Proposal) {
             note.change.change
         ),
         suggest: Some(note.change),
+        shared: false,
     }));
 }
 
@@ -302,6 +306,7 @@ fn files(package: &Package, out: &mut Proposal) {
                 "internal",
                 format!("`{}` changed{what}", other.path),
             )),
+            shared: false,
         });
     }
 }
@@ -477,6 +482,7 @@ fn names(package: &Package, base: &Moved, out: &mut Proposal) {
                     quoted(all.into_iter())
                 ),
                 suggest: Some(change("changed", "what its interface lost or gained")),
+                shared: false,
             });
             return;
         }
@@ -564,6 +570,7 @@ fn promises(base: &Moved, out: &mut Proposal) {
             name: format!("rule:{}", rule.id),
             ask: format!("{says}: {}", rule.says),
             suggest: Some(change(category, rule.says.clone())),
+            shared: false,
         });
     }
     if base.contract {
@@ -571,6 +578,7 @@ fn promises(base: &Moved, out: &mut Proposal) {
             name: "spec".to_owned(),
             ask: "its SPEC or its tier moved: does it promise anything else now?".to_owned(),
             suggest: Some(change("internal", "The SPEC says the same in other words")),
+            shared: false,
         });
     }
 }
@@ -590,7 +598,9 @@ fn below(package: &Package, out: &mut Proposal) {
             continue; // its users get the other crate by its own version
         }
         if only_library || lower.open || !plain {
-            let why = if package.library && breaks {
+            // Each library re-exports what it does of it, so each has its own answer.
+            let own = package.library && breaks;
+            let why = if own {
                 format!(
                     "{} broke, and what this crate re-exports of it broke too",
                     lower.name
@@ -603,7 +613,7 @@ fn below(package: &Package, out: &mut Proposal) {
                 )
             } else {
                 format!(
-                    "{} moved: does this program do anything else now?",
+                    "{} moved: does a program built with it do anything else now?",
                     lower.name
                 )
             };
@@ -612,6 +622,7 @@ fn below(package: &Package, out: &mut Proposal) {
                 ask: why,
                 suggest: (!lower.open)
                     .then(|| change("internal", format!("Uses the new {}", lower.name))),
+                shared: !own,
             });
             continue;
         }
@@ -642,6 +653,7 @@ fn below(package: &Package, out: &mut Proposal) {
                 "internal",
                 format!("Uses {}", package.outside.join(", ")),
             )),
+            shared: true,
         });
     }
 }
@@ -665,6 +677,7 @@ fn code(base: &Moved, out: &mut Proposal) {
         name: "code".to_owned(),
         ask,
         suggest: Some(change("internal", "The rest of the code does what it did")),
+        shared: false,
     });
 }
 
@@ -695,6 +708,7 @@ fn contradicted(package: &Package, base: &Moved, out: &mut Proposal) {
                     "internal",
                     format!("`{gone}` is as it was at the last release"),
                 )),
+                shared: false,
             });
         }
     }
@@ -724,6 +738,7 @@ fn hold_unless(package: &Package, api: impl Fn(&[&str]) -> Result<(), String>, o
             name: note.from,
             ask: format!("{}: not settled, since {why}", note.change.change),
             suggest: Some(note.change),
+            shared: false,
         })),
     }
 }

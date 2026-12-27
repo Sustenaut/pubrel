@@ -86,7 +86,8 @@ usage: pubrel <command> [--package NAME]
 
 A repository whose release.json lists several `packages` names the one
 add, summary and prepare act on with --package NAME (or --package=NAME),
-or releases every package that has changes with prepare --all. next
+or releases every package that has changes with prepare --all. add takes
+several, as --package NAME,NAME, and records the change for each. next
 reports every package unless one is named; check, changelog and tag act
 on every package.";
 
@@ -223,6 +224,22 @@ fn packages() -> Result<Vec<Config>, String> {
 /// The package a command acts on: the one named, or the repository's only one.
 fn config(package: Option<&str>) -> Result<Config, String> {
     pick(packages()?, package)
+}
+
+/// The packages of `all` that `packages` names, split at commas, each once;
+/// or the only one. One unknown name refuses them all, before anything is
+/// written.
+fn each(all: &[Config], packages: Option<&str>) -> Result<Vec<Config>, String> {
+    let Some(packages) = packages else {
+        return Ok(vec![pick(all.to_vec(), None)?]);
+    };
+    let mut chosen: Vec<Config> = Vec::new();
+    for name in packages.split(',').map(str::trim) {
+        if !chosen.iter().any(|cfg| cfg.name == name) {
+            chosen.push(pick(all.to_vec(), Some(name))?);
+        }
+    }
+    Ok(chosen)
 }
 
 /// The package of `all` that `package` names, or the only one.
@@ -402,7 +419,7 @@ fn add(args: &[String], package: Option<&str>, answers: Option<&str>) -> Result<
     if text.trim().is_empty() {
         return Err("say what changed: pubrel add CATEGORY CHANGE...".to_owned());
     }
-    let cfg = config(package)?;
+    let chosen = each(&packages()?, package)?;
     let row = Change {
         category: category.clone(),
         change: text.trim().to_owned(),
@@ -416,9 +433,11 @@ fn add(args: &[String], package: Option<&str>, answers: Option<&str>) -> Result<
             .collect(),
         calculated: None,
     };
-    let name = record_change(&cfg, &row, &origin)?;
-    println!("{}/{name} written", cfg.unreleased_rel());
-    println!("{} change(s) unreleased", unreleased(&cfg)?.len());
+    for cfg in &chosen {
+        let name = record_change(cfg, &row, &origin)?;
+        println!("{}/{name} written", cfg.unreleased_rel());
+        println!("{} change(s) unreleased", unreleased(cfg)?.len());
+    }
     Ok(())
 }
 
