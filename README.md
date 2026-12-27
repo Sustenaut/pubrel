@@ -559,7 +559,7 @@ suggestion, which is never recorded by itself:
 | a public name came, went, or has another signature | `added`, `removed` or `changed` | `code`, about the code beside it |
 | other code | | `code` |
 | a rule of the crate, or its SPEC | | `rule:ID`, `spec` |
-| only tests, workflows, files the crate is published without, a page beside the manifest, or a manifest's comments | `internal` | |
+| only comments in its Rust sources, tests, workflows, files the crate is published without, a page beside the manifest, or a manifest's comments | `internal` | |
 | another file, or another key of the crate's manifest, or of the workspace's where the crate takes it | | `file:PATH` |
 | a crate below a program, only by `fixed` or `security` changes | the same changes | |
 | a crate below a program, in another way | | `below:NAME` |
@@ -594,8 +594,12 @@ yourself with `pubrel add`.
   hand`, or the faults its calls met. It reads `coverage/links.json`, which
   `pubtest links` makes from a traced run of the suite (`make links`), and needs
   a pubdep that has `classify --links`. Nothing is said of a rule whose scenarios
-  name no such answer: they may have run on a fake service. Nor of one that a
-  proof or a model holds.
+  name no such answer: they may have run on a fake service.
+- **A rule with a proof or a model** has it named in the note instead, with or
+  without `--links`: "Proved in Lean: `rate_kept`", or "Checked in a Quint
+  model". The question says when one states something else than it did. Whether
+  that is less is for a person to read, and what a definition behind it says
+  isn't followed. This, and leaving out comments, needs pubdep 0.3.0.
 - **`--write`** records the calculated changes, and notes in each file what it
   was calculated from. Run again, it replaces or deletes only those of this
   branch that nobody has edited.

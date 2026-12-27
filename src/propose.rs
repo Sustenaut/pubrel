@@ -53,6 +53,11 @@ pub struct Rule {
     /// Its scenarios that ran on a server's answers: none when pubdep was not
     /// asked, or named none, or when a proof holds the rule for every case.
     pub tested: Vec<Tested>,
+    /// What holds it further than its scenarios do, in words: the theorems
+    /// that prove it, or the properties of a model.
+    pub held: Option<String>,
+    /// Those of them that state something else than they did.
+    pub restated: Vec<String>,
 }
 
 /// A scenario that ran on an answer kept of a server, or on a fault.
@@ -103,6 +108,8 @@ pub fn read(text: &str) -> Result<Vec<Moved>, String> {
                             says: text(rule, "says")?,
                             moved: text(rule, "moved")?,
                             tested: tested(rule),
+                            held: held(rule),
+                            restated: words(rule, "restated"),
                         })
                     })
                     .collect::<Result<_, String>>()?,
@@ -141,6 +148,22 @@ fn tested(rule: &Value) -> Vec<Tested> {
     found
 }
 
+/// What holds a rule for more than the cases its scenarios name.
+fn held(rule: &Value) -> Option<String> {
+    let how = match word(rule, "known") {
+        "proved" => "Proved in Lean",
+        "checked" => "Checked in a Quint model",
+        _ => return None,
+    };
+    let by = words(rule, "by");
+    (!by.is_empty()).then(|| format!("{how}: {}", quoted(by.iter().map(String::as_str))))
+}
+
+fn words(of: &Value, key: &str) -> Vec<String> {
+    let all = of[key].as_array().into_iter().flatten();
+    all.filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
 fn word<'a>(of: &'a Value, key: &str) -> &'a str {
     of[key].as_str().unwrap_or_default()
 }
@@ -173,7 +196,8 @@ fn list<'a>(of: &'a Value, key: &str) -> Result<&'a Vec<Value>, String> {
         .ok_or_else(|| format!("pubdep classify: no `{key}`; is pubdep too old?"))
 }
 
-/// A changed file of the package that pubdep reads nothing from.
+/// A changed file of the package that says nothing of what moved in its code:
+/// pubdep doesn't read it, or read nothing else in it than before.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Other {
     /// Its path from the root.
@@ -181,7 +205,8 @@ pub struct Other {
     /// What moved in it, where that is known: the keys of a manifest.
     pub what: String,
     /// Whether nothing in it can change what a user runs: a test, a workflow,
-    /// a page to read, or a comment in a manifest.
+    /// a page to read, a comment in a manifest, or a source, of which pubdep
+    /// says itself whether it moved.
     pub quiet: bool,
 }
 
@@ -245,7 +270,7 @@ pub struct Package {
     pub since_base: Option<Moved>,
     /// What moved since the last release, or why that isn't known.
     pub since_release: Result<Moved, String>,
-    /// Its changed files that pubdep reads nothing from.
+    /// Its changed files, but for its SPEC, which pubdep answers for.
     pub others: Vec<Other>,
     /// The crates it is built on whose own code moved.
     pub lower: Vec<Lower>,
@@ -630,8 +655,9 @@ fn names(package: &Package, base: &Moved, out: &mut Proposal) {
     }
 }
 
-/// A rule's sentence, and the scenarios it was shown with where a server's
-/// answers are part of them: it may answer otherwise than it did.
+/// A rule's sentence, and how far it is known where that is more, or less,
+/// than its scenarios say: by a proof or a model, or only for the answers a
+/// server gave, as it may answer otherwise than it did.
 fn promised(rule: &Rule) -> String {
     let mut names: Vec<&str> = Vec::new();
     for one in &rule.tested {
@@ -639,13 +665,18 @@ fn promised(rule: &Rule) -> String {
             names.push(&one.scenario);
         }
     }
-    if names.is_empty() || rule.moved == "gone" {
-        return rule.says.clone();
-    }
-    format!(
-        "{}. Partly proved, for these answers: {}",
-        rule.says.trim_end_matches('.'),
-        names.join("; ")
+    let known = match &rule.held {
+        _ if rule.moved == "gone" => None,
+        Some(held) => Some(held.clone()),
+        None if names.is_empty() => None,
+        None => Some(format!(
+            "Partly proved, for these answers: {}",
+            names.join("; ")
+        )),
+    };
+    known.map_or_else(
+        || rule.says.clone(),
+        |known| format!("{}. {known}", rule.says.trim_end_matches('.')),
     )
 }
 
@@ -660,9 +691,17 @@ fn promises(base: &Moved, out: &mut Proposal) {
             ("gone", false) => ("a rule went, and no code moved", "internal"),
             (_, false) => ("a rule changed, and no code moved", "internal"),
         };
+        let mut ask = format!("{says}: {}", rule.says);
+        if !rule.restated.is_empty() {
+            let _ = write!(
+                ask,
+                " ({} states something else than it did: read whether that is less)",
+                quoted(rule.restated.iter().map(String::as_str))
+            );
+        }
         out.questions.push(Question {
             name: format!("rule:{}", rule.id),
-            ask: format!("{says}: {}", rule.says),
+            ask,
             suggest: Some(change(category, promised(rule))),
             shared: false,
             tested: if rule.moved == "gone" {

@@ -236,7 +236,7 @@ impl Branch {
             .collect()
     }
 
-    /// The changed files of a crate that pubdep reads nothing from.
+    /// The changed files of a crate, but for its SPEC.
     fn others(&self, cfg: &Config) -> Result<Vec<Other>, String> {
         let dir = PathBuf::from(cfg.manifest_dir());
         let manifest = dir.join("Cargo.toml");
@@ -271,18 +271,20 @@ impl Branch {
             }
             // Of what is outside the crate's folder, `include` says nothing.
             let inside = path.strip_prefix(&dir).ok();
-            let read = inside.is_some_and(|inside| {
+            let is_spec = inside.is_some() && inside == spec.as_deref().map(Path::new);
+            // What pubdep reads. It leaves out comments, so it may find nothing in one that changed.
+            let source = inside.is_some_and(|inside| {
                 inside == Path::new("build.rs")
                     || (inside.starts_with("src") && inside.extension().is_some_and(|e| e == "rs"))
-                    || spec.as_deref().is_some_and(|s| inside == Path::new(s))
             });
             // Written from what is asked about already.
             let made =
                 path.file_name().is_some_and(|n| n == "cublets.json") || path == cfg.changelog;
-            if !own || read || made || changed == "Cargo.lock" {
+            if !own || is_spec || made || changed == "Cargo.lock" {
                 continue;
             }
-            let quiet = propose::quiet_path(inside.unwrap_or(path))
+            let quiet = source
+                || propose::quiet_path(inside.unwrap_or(path))
                 || inside.is_some_and(|inside| propose::left_out(&now, inside))
                 || (inside.is_some_and(|inside| propose::only_read(inside, []))
                     && self.reworded(cfg, changed)?);
