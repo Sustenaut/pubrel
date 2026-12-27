@@ -22,42 +22,43 @@ None.
 ## Falls short of the standard
 
 1. **§4.1 fuzz targets** (`src/published.rs:136`). `read_object` reads outside input and no fuzz target reaches it, as far as calls can be followed, as at v0.11.0.
+2. **§3.4 what tests cover** (`src/order.rs:213`, `src/order.rs:226`, `src/security.rs:524`). Three unit tests have no `// covers:` comment, as at v0.11.0: `packages_with_no_order_between_them_keep_release_json_order`, `a_cycle_is_refused` and `a_result_is_read_from_stdout_and_warnings_on_stderr_are_ignored`. Not blocking.
 
 ## Worth considering
 
-2. **§9.8 Related crates** (`README.md:657`). crates.io has `release-plz` 0.5.1 as of 2026-12-27; the row says 0.3.170: re-check the row at 0.5.1.
-3. **§9.8 Related crates** (`README.md:658`). crates.io has `knope` 0.24.0 as of 2026-12-27; the row says 0.23.0: re-check the row at 0.24.0.
-4. **§9.8 Related crates** (`README.md:659`). crates.io has `cargo-release` 1.1.7 as of 2026-12-27; the row says 1.1.6: re-check the row at 1.1.7.
-5. **§9.8 Related crates** (`README.md:665`). crates.io has `cargo-semver-checks` 0.52.0 as of 2026-12-27; the row says 0.51.0: re-check the row at 0.52.0.
-6. **§9.8 Related crates** (`README.md:666`). the row for `publet-core` says 0.3.0; Cargo.lock has 0.3.1: re-check the claim at that version.
-7. **§9.8 Related crates** (`README.md:666`). crates.io has `publet-core` 0.3.1 as of 2026-12-27; the row says 0.3.0: re-check the row at 0.3.1.
-8. **§9.8 Related crates** (`README.md:668`). crates.io has `toml_edit` 0.25.22+spec-1.1.0 as of 2026-12-27; the row says 0.22: re-check the row at 0.25.22+spec-1.1.0.
-9. **§3.2 property tests** (`Cargo.toml`). proptest is not a dev-dependency.
-10. **§9.2 module docs**. 84 private items have no docs (`clippy::missing_docs_in_private_items`); 53 at v0.11.0.
-11. **§9.8 Related crates** (`README.md:615`). the row for `publet-core` says 0.3.0; Cargo.lock has 0.3.1: re-check the claim at that version (carried from 0.11.0).
-12. **§3.3 oracles** (`src/version.rs`). `version::next` is checked only against hand-written expected versions; `semver::VersionReq` could serve as an oracle for compatible bumps. Under the RS-TEST-01 exception. Carried forward from 0.11.0, finding 12.
-13. **§10.1 writing**. The machine lists the sentences that join two ideas with a semicolon. `set_versions`'s doc (`src/main.rs`) still carries three ideas, and the README's withdraw paragraph joins two. Carried forward from 0.11.0, finding 13.
-14. **§9.2 docs** (`src/unfinished.rs`). `open_releases` and `claim` still describe the branch name before #160. Carried forward from 0.11.0, finding 14.
-15. **§9.4 scenarios** (`tests/features/verify.feature`, `tests/features/multi.feature`). One scenario needs `pub` 0.6 with no precondition saying so, and no scenario shows that `ready` reads a shortened release's `Release tags:` line. Carried forward from 0.11.0, finding 15.
+3. **§9.8 Related crates** (`README.md:657`). crates.io has `release-plz` 0.5.1 as of 2026-12-27; the row says 0.3.170: re-check the row at 0.5.1.
+4. **§9.8 Related crates** (`README.md:658`). crates.io has `knope` 0.24.0 as of 2026-12-27; the row says 0.23.0: re-check the row at 0.24.0.
+5. **§9.8 Related crates** (`README.md:659`). crates.io has `cargo-release` 1.1.7 as of 2026-12-27; the row says 1.1.6: re-check the row at 1.1.7.
+6. **§9.8 Related crates** (`README.md:665`). crates.io has `cargo-semver-checks` 0.52.0 as of 2026-12-27; the row says 0.51.0: re-check the row at 0.52.0.
+7. **§9.8 Related crates** (`README.md:666`). the row for `publet-core` says 0.3.0; Cargo.lock has 0.3.1: re-check the claim at that version.
+8. **§9.8 Related crates** (`README.md:666`). crates.io has `publet-core` 0.3.1 as of 2026-12-27; the row says 0.3.0: re-check the row at 0.3.1.
+9. **§9.8 Related crates** (`README.md:668`). crates.io has `toml_edit` 0.25.22+spec-1.1.0 as of 2026-12-27; the row says 0.22: re-check the row at 0.25.22+spec-1.1.0.
+10. **§3.2 property tests** (`Cargo.toml`). proptest is not a dev-dependency.
+11. **§9.2 module docs**. 84 private items have no docs (`clippy::missing_docs_in_private_items`); 53 at v0.11.0.
+12. **§9.8 Related crates** (`README.md:615`). the row for `publet-core` says 0.3.0; Cargo.lock has 0.3.1: re-check the claim at that version (carried from 0.11.0).
+13. **§3.3 oracles** (`src/version.rs`). `version::next` is checked only against hand-written expected versions; `semver::VersionReq` could serve as an oracle for compatible bumps. Under the RS-TEST-01 exception. Carried forward from 0.11.0, finding 12.
+14. **§10.1 writing**. The machine lists the sentences that join two ideas with a semicolon. `set_versions`'s doc (`src/main.rs`) still carries three ideas, and the README's withdraw paragraph joins two. Carried forward from 0.11.0, finding 13.
+15. **§9.2 docs** (`src/unfinished.rs`). `open_releases` and `claim` still describe the branch name before #160. Carried forward from 0.11.0, finding 14.
+16. **§9.4 scenarios** (`tests/features/verify.feature`, `tests/features/multi.feature`). One scenario needs `pub` 0.6 with no precondition saying so, and no scenario shows that `ready` reads a shortened release's `Release tags:` line. Carried forward from 0.11.0, finding 15.
 
 ## Judged rules
 
 <!-- rule 3.2 judged -->
 ### §3.2 Property tests
 
-Verdict: falls short, finding 9 (carried). Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). `propose` has a real invariant over many inputs: a crate whose own code moved is always asked about, whatever lines its interface lost or gained. The new fuzz target asserts it, over any names. proptest is still not a dev-dependency. Not blocking.
+Verdict: falls short, finding 10 (carried). Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). `propose` has a real invariant over many inputs: a crate whose own code moved is always asked about, whatever lines its interface lost or gained. The new fuzz target asserts it, over any names. proptest is still not a dev-dependency. Not blocking.
 <!-- /rule -->
 
 <!-- rule 3.3 judged -->
 ### §3.3 Oracles
 
-Verdict: worth considering, finding 12 (carried). Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). No other crate works out change notes from pubdep's answer. How far a public API moved is checked against `cargo-semver-checks` when `propose` runs, not in the tests, where a stand-in answers for it. `version.rs` has not changed, so RS-TEST-01's exception still covers `version::next`.
+Verdict: worth considering, finding 13 (carried). Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). No other crate works out change notes from pubdep's answer. How far a public API moved is checked against `cargo-semver-checks` when `propose` runs, not in the tests, where a stand-in answers for it. `version.rs` has not changed, so RS-TEST-01's exception still covers `version::next`.
 <!-- /rule -->
 
 <!-- rule 3.4 judged -->
 ### §3.4 Every test says what it covers
 
-Verdict: met. Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). Seven unit tests come with `src/propose.rs`, and each names the functions it calls: `item` (through which `path` and `past_generics` run), `manifest_keys`, `inherited`, `quiet_path`, `left_out`, `outside` and `asked`. That makes 69 `// covers:` comments. `propose::read`, `propose::propose` and `src/proposal.rs` are covered by the scenarios in `tests/features/propose.feature`, as section 9 allows.
+Verdict: falls short, finding 2: three older tests have no `// covers:` comment. Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). Seven unit tests come with `src/propose.rs`, and each names the functions it calls: `item` (through which `path` and `past_generics` run), `manifest_keys`, `inherited`, `quiet_path`, `left_out`, `outside` and `asked`. That makes 69 `// covers:` comments on 72 unit tests. `propose::read`, `propose::propose` and `src/proposal.rs` are covered by the scenarios in `tests/features/propose.feature`, as section 9 allows.
 <!-- /rule -->
 
 <!-- rule 5.5 judged -->
@@ -81,7 +82,7 @@ Verdict: met. Since v0.11.0 two changes touch the package: rule ids on the relea
 <!-- rule 9.2 judged -->
 ### §9.2 Module docs still matter
 
-Verdict: worth considering, findings 10 and 14. Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). Both new modules begin with what they do and why, and their split: `propose.rs` runs nothing and `proposal.rs` runs the tools. Every `pub` item has docs. The count of undocumented private items rises from 53 to 84. The new ones are mostly short helpers, such as one function for each kind of question. Finding 14 still holds, as `src/unfinished.rs` has not changed.
+Verdict: worth considering, findings 11 and 15. Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). Both new modules begin with what they do and why, and their split: `propose.rs` runs nothing and `proposal.rs` runs the tools. Every `pub` item has docs. The count of undocumented private items rises from 53 to 84. The new ones are mostly short helpers, such as one function for each kind of question. Finding 14 still holds, as `src/unfinished.rs` has not changed.
 <!-- /rule -->
 
 <!-- rule 9.3 judged -->
@@ -93,7 +94,7 @@ Verdict: met. Since v0.11.0 two changes touch the package: rule ids on the relea
 <!-- rule 9.4 judged -->
 ### §9.4 Its behaviour is tested end to end
 
-Verdict: met, with finding 15 (carried). Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). `propose.feature` runs the built program in 44 scenarios, with stand-ins for pubdep and cargo-semver-checks that answer in their words. The whole suite passes: 219 scenarios. The other changed features only gained rule ids and scenarios for retired keys. The real pubdep 0.2.1 and cargo-semver-checks were run by hand on publet, as #211 says, and not in the suite.
+Verdict: met, with finding 16 (carried). Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). `propose.feature` runs the built program in 44 scenarios, with stand-ins for pubdep and cargo-semver-checks that answer in their words. The whole suite passes: 219 scenarios. The other changed features only gained rule ids and scenarios for retired keys. The real pubdep 0.2.1 and cargo-semver-checks were run by hand on publet, as #211 says, and not in the suite.
 <!-- /rule -->
 
 <!-- rule 9.5 judged -->
@@ -111,7 +112,7 @@ Verdict: met. Seven `// covers:` comments are added (69 now), each naming privat
 <!-- rule 10.1 judged -->
 ### §10.1 Writing
 
-Verdict: worth considering, finding 13 (carried). Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). The new docs, README section and messages say what is asked and why, name commands and files exactly, and describe nothing planned as done. No new sentence of the README joins two ideas with a semicolon. The others the machine lists are as at v0.11.0.
+Verdict: worth considering, finding 14 (carried). Since v0.11.0 two changes touch the package: rule ids on the release and key scenarios (#205), and `pubrel propose` with `add --answers` (#211: `src/propose.rs`, `src/proposal.rs`, `record::origin` and `write_change`). The new docs, README section and messages say what is asked and why, name commands and files exactly, and describe nothing planned as done. No new sentence of the README joins two ideas with a semicolon. The others the machine lists are as at v0.11.0.
 <!-- /rule -->
 
 ## Carried from 0.11.0
@@ -119,7 +120,7 @@ Verdict: worth considering, finding 13 (carried). Since v0.11.0 two changes touc
 <!-- rule 9.8 carried -->
 ### §9.8 Related tools (carried from 0.11.0)
 
-Verdict: worth considering, findings 2 to 8.
+Verdict: worth considering, findings 3 to 9 and 12.
 
 Neither the rule's words nor what it depends on (`readme:related`, `lock:related`) changed since 0.11.0, whose report (`audit/pubrel-0.11.0.md`) gives the reasons.
 <!-- /rule -->
