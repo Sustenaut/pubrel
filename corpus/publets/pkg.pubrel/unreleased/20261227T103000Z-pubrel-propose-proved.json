@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrel propose` names in a rule's note the Lean theorem or the Quint property that holds it in a model, with what the rule assumes, asks about one that states something else than it did, and settles a change to comments alone as `internal` (with pubdep 0.3.0)"
+}

@@ -182,7 +182,7 @@ Feature: The changes of a branch are calculated from what it moved
       And it prints "for example: pubrel add --answers rule:demo.reach added 'A reach is never negative'"
 
   @rule:pubrel.propose.shown-with
-  Rule: With --links, a rule's suggested note says which answers it was shown with, and no more
+  Rule: A rule's suggested note says what proves it, or with --links which answers it was shown with, and no more
 
     Scenario: The note names the scenarios, and the question what each ran on
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
@@ -250,8 +250,47 @@ Feature: The changes of a branch are calculated from what it moved
       Examples:
         | what                                 | moved | known  | category | answers                                                                       |
         | a rule whose scenarios name none     | added | shown  | added    | []                                                                            |
-        | a rule that a proof holds everywhere | added | proved | added    | [{"scenario": "Down", "faults": [{"on": "tax-office", "effect": "no-answer"}]}] |
         | a rule that went                     | gone  | shown  | changed  | [{"scenario": "Down", "faults": [{"on": "tax-office", "effect": "no-answer"}]}] |
+
+    Scenario Outline: The note names what holds the rule, which is <known>
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"known": "<known>", "by": ["rate_kept", "rate_whole"],
+         "answers": [{"scenario": "Down", "faults": [{"on": "tax-office", "effect": "no-answer"}]}]}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "added 'A rate is used as the office gives it. <held>: `rate_kept` and `rate_whole`'"
+      And it does not print "tested on"
+
+      Examples:
+        | known   | held                      |
+        | proved  | Proved of a model in Lean |
+        | checked | Checked in a Quint model  |
+
+    Scenario: What a proof takes for granted is said with it
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"known": "proved", "by": ["rate_kept"], "assumes": "the office answers as it did when its answers were recorded.", "answers": []}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "Proved of a model in Lean: `rate_kept`, assuming that the office answers as it did when its answers were recorded'"
+
+    Scenario: A proof that states something else is for a person to read
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"moved": "changed", "known": "proved", "by": ["rate_kept"], "restated": ["rate_kept"], "answers": []}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "a rule changed with the code: A rate is used as the office gives it (`rate_kept` states something else than it did: read whether that is less)"
 
   @rule:pubrel.propose.api-checked
   Rule: A library's names are settled only when its public API was checked at the level they claim
@@ -353,6 +392,37 @@ Feature: The changes of a branch are calculated from what it moved
       And I run "pubrel propose origin/main --json"
       Then it succeeds
       And "demo" is asked "file:crates/core/GUIDE.md" alone
+
+    Scenario: Only comments moved in the code
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says nothing moved
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints "calculated internal: Changes no code: `src/lib.rs`"
+      And it does not print "asks"
+
+    Scenario: A source is asked about where the workspace leaves its crate out, as pubdep does not compare it
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "demo-cli" is a third crate, which uses "demo-algo" too
+      And "crates/demo-cli/Cargo.toml" on main has "algo.workspace = true" replaced by "# none"
+      And "Cargo.toml" on main has "[workspace]" replaced by "[workspace]\nexclude = ['crates/demo-cli']"
+      And pubdep says nothing moved
+      When a branch changes "crates/demo-cli/src/lib.rs"
+      And I run "pubrel propose origin/main --json"
+      Then it succeeds
+      And "demo-cli" is asked "file:crates/demo-cli/src/lib.rs" alone
+
+    Scenario: A source is asked about beside a Python package, which is all that pubdep compares there
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "demo-cli" is a third crate, which uses "demo-algo" too
+      And "crates/demo-cli/Cargo.toml" on main has "algo.workspace = true" replaced by "# none"
+      And "pyproject.toml" on main begins with "[project]\nname = 'demo'"
+      And pubdep says nothing moved
+      When a branch changes "crates/demo-cli/src/lib.rs"
+      And I run "pubrel propose origin/main --json"
+      Then it succeeds
+      And "demo-cli" is asked "file:crates/demo-cli/src/lib.rs" alone
 
     Scenario: A page is settled beside a source whose removal is not staged
       Given a cargo crate released and tagged at "0.1.0", whose API is checked

@@ -236,7 +236,7 @@ impl Branch {
             .collect()
     }
 
-    /// The changed files of a crate that pubdep reads nothing from.
+    /// The changed files of a crate, but for its SPEC.
     fn others(&self, cfg: &Config) -> Result<Vec<Other>, String> {
         let dir = PathBuf::from(cfg.manifest_dir());
         let manifest = dir.join("Cargo.toml");
@@ -247,6 +247,11 @@ impl Branch {
         let now = read(&manifest)?;
         let spec = propose::spec(&now);
         let workspace = Path::new("Cargo.toml");
+        // pubdep says nothing of a crate that the workspace leaves out, nor of
+        // any beside a Python package: that is no word on whether one moved.
+        let name = cfg.crate_name()?;
+        let compared = self.members.iter().any(|m| m.name == name)
+            && !cfg.root.join("pyproject.toml").exists();
         let mut out = Vec::new();
         for changed in &self.changed {
             let path = Path::new(changed);
@@ -271,18 +276,20 @@ impl Branch {
             }
             // Of what is outside the crate's folder, `include` says nothing.
             let inside = path.strip_prefix(&dir).ok();
-            let read = inside.is_some_and(|inside| {
+            let is_spec = inside.is_some() && inside == spec.as_deref().map(Path::new);
+            // What pubdep reads. It leaves out comments, so it may find nothing in one that changed.
+            let source = inside.is_some_and(|inside| {
                 inside == Path::new("build.rs")
                     || (inside.starts_with("src") && inside.extension().is_some_and(|e| e == "rs"))
-                    || spec.as_deref().is_some_and(|s| inside == Path::new(s))
             });
             // Written from what is asked about already.
             let made =
                 path.file_name().is_some_and(|n| n == "cublets.json") || path == cfg.changelog;
-            if !own || read || made || changed == "Cargo.lock" {
+            if !own || is_spec || made || changed == "Cargo.lock" {
                 continue;
             }
-            let quiet = propose::quiet_path(inside.unwrap_or(path))
+            let quiet = (source && compared)
+                || propose::quiet_path(inside.unwrap_or(path))
                 || inside.is_some_and(|inside| propose::left_out(&now, inside))
                 || (inside.is_some_and(|inside| propose::only_read(inside, []))
                     && self.reworded(cfg, changed)?);
