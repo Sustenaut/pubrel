@@ -5,13 +5,13 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.77.0)
-commit: 94febed5e5faa4a8bed6d78813ad88aa2ec89cbd
+commit: 52ccde2e11ec20cc04c72b57044dd36896079351
 last-release: v0.11.1
 ---
 
 # Quality audit: pubrel 0.11.2
 
-Prepared by `pubrules audit prepare` at `94febed`, against the Rust crate standard named above. pubrel is a command-line tool (binary only): section 9 applies. 0.11.2 is the version to release (`pubrel next --package pubrel`), after `v0.11.1`.
+Prepared by `pubrules audit prepare` at `52ccde2`, against the Rust crate standard named above. pubrel is a command-line tool (binary only): section 9 applies. 0.11.2 is the version to release (`pubrel next --package pubrel`), after `v0.11.1`.
 
 Every rule a machine can decide is decided below, each finding with its file and line. 11 rule(s) that need judgement were judged for #214 and #215 and are under "Judged rules"; 2 more carry their verdict from 0.11.1, whose report judged or carried them, since nothing they depend on has changed. The auditor line names the tool that prepared the report; the verdicts were written by Claude (Opus 5.6), who also wrote #214 and #215, from the diff since v0.11.1, the test runs and clippy, for David to accept with the release. This file should be committed with the release's changes.
 
@@ -69,7 +69,7 @@ Verdict: met. Since v0.11.1 two changes touch the package: questions about what 
 <!-- rule 9.1 judged -->
 ### §9.1 Its documentation is its README and its `--help`
 
-Verdict: met. Since v0.11.1 two changes touch the package: questions about what lies below several packages are printed once, with `add --package A,B` (#214), and `propose --links` (#215). `--help` and the README both name `--links` and `--package NAME,NAME` and say the same of them. The command table's row for `propose` leaves `--links` out, and the section it points to describes it. The README says that `--links` needs a pubdep that has `classify --links`. The newest pubdep released when this was written has not; with it, pubdep's own refusal is shown.
+Verdict: met. Since v0.11.1 two changes touch the package: questions about what lies below several packages are printed once, with `add --package A,B` (#214), and `propose --links` (#215). `--help` and the README both name `--links` and `--package NAME,NAME` and say the same of them. The README says that `--links` needs a pubdep that has `classify --links`. The newest pubdep released when this was written has not; with it, pubdep's own refusal is shown.
 <!-- /rule -->
 
 <!-- rule 9.2 judged -->
@@ -81,7 +81,7 @@ Verdict: worth considering, findings 10 and 14. Since v0.11.1 two changes touch 
 <!-- rule 9.3 judged -->
 ### §9.3 Its versioned interface is what users depend on
 
-Verdict: met. Since v0.11.1 two changes touch the package: questions about what lies below several packages are printed once, with `add --package A,B` (#214), and `propose --links` (#215). One flag is added and one takes more than it did: `add --package` accepts several names. `propose --json` gains the key `tested` for each question. No command, flag, key or exit code is removed or changed. What `propose` prints for a person is laid out otherwise, and the README now says that only output a program reads is an interface, and names `propose --json` and `ready --json` as such. Both changes are recorded as `added`, which below 1.0 makes 0.11.2.
+Verdict: met. Since v0.11.1 two changes touch the package: questions about what lies below several packages are printed once, with `add --package A,B` (#214), and `propose --links` (#215). One flag is added and one takes more than it did: `add --package` accepts several names. `propose --json` gains the key `tested` for each question. No command, flag, key or exit code is removed or changed. What `propose` prints for a person is laid out otherwise, and the README now says that only output a program reads is an interface, and says what `propose --json` and `ready --json` print. `--links` is in the command table, which is what the README promises of flags. Both changes are recorded as `added`, which below 1.0 makes 0.11.2.
 <!-- /rule -->
 
 <!-- rule 9.4 judged -->
@@ -160,10 +160,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "94febed5e5faa4a8bed6d78813ad88aa2ec89cbd",
+ "commit": "52ccde2e11ec20cc04c72b57044dd36896079351",
  "files": {
   "each:docs": {
-   "README.md": "a4c25611d2c026da9d55e283dae405697942a3363f31ccfe3a636daad7cf7a5b",
+   "README.md": "66746539d50110e92b95abf83c412b4182caff7cc9a61aaba66949d9d8ad0ee9",
    "SECURITY.md": "f9273947e8a655fa5a386242d71c8a57f624076b10fb9dcb83c7a4ddb2571a59"
   },
   "each:features": {
@@ -234,7 +234,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "a4c25611d2c026da9d55e283dae405697942a3363f31ccfe3a636daad7cf7a5b"
+    "readme": "66746539d50110e92b95abf83c412b4182caff7cc9a61aaba66949d9d8ad0ee9"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
@@ -252,7 +252,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.1": {
    "parts": {
-    "readme:commands": "0fadab4a88f76a3956180fed5ba2e72bf4bf26522fdfdfb6e4b427412af14f8e",
+    "readme:commands": "29609224fc7f83e9417137a3b34054a6eb1872d1867d972a55daec09c10cb3d3",
     "usage": "2ea18ad8b61b886568cb453015f3a4002748fa5764660c701f8868add3b849fa"
    },
    "status": "judged",
@@ -265,7 +265,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.3": {
    "parts": {
-    "readme:commands": "0fadab4a88f76a3956180fed5ba2e72bf4bf26522fdfdfb6e4b427412af14f8e",
+    "readme:commands": "29609224fc7f83e9417137a3b34054a6eb1872d1867d972a55daec09c10cb3d3",
     "usage": "2ea18ad8b61b886568cb453015f3a4002748fa5764660c701f8868add3b849fa"
    },
    "status": "judged",
@@ -278,7 +278,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.5": {
    "parts": {
-    "readme:commands": "0fadab4a88f76a3956180fed5ba2e72bf4bf26522fdfdfb6e4b427412af14f8e",
+    "readme:commands": "29609224fc7f83e9417137a3b34054a6eb1872d1867d972a55daec09c10cb3d3",
     "usage": "2ea18ad8b61b886568cb453015f3a4002748fa5764660c701f8868add3b849fa"
    },
    "status": "judged",
