@@ -368,6 +368,23 @@ def crates_released(make_package, a: str, b: str, version: str):
     return pkg
 
 
+@given(parsers.parse('"{name}" is a third crate, which uses "demo-algo" too'))
+def third_crate(pkg, name: str):
+    crate = pkg.root / "crates" / name
+    (crate / "src").mkdir(parents=True)
+    (crate / "src" / "lib.rs").write_text(f"// {name}\n")
+    (crate / "Cargo.toml").write_text(
+        f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2024"\n\n[dependencies]\nalgo.workspace = true\n')
+    release = pkg.root / "release.json"
+    config = json.loads(release.read_text())
+    config["packages"].append({
+        "name": name, "package": f"pkg.{name}", "tag": "PKG-DEMOFA-10-2026",
+        "manifest": {"kind": "cargo-package", "path": f"crates/{name}/Cargo.toml"}, "code": [f"crates/{name}/"]})
+    release.write_text(json.dumps(config, indent=2))
+    pkg.commit(f"add {name}")
+    pkg.git("push", "-q", "origin", "main")
+
+
 @given("the workspace has a Cargo.lock")
 def workspace_lock(pkg):
     (pkg.root / ".gitignore").write_text("/corpus/.publet/\n/target/\n")

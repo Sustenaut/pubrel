@@ -468,16 +468,19 @@ fn print(done: &[Done], unknown: &[&str], write: bool, several: bool) {
     for (question, names) in shared(done) {
         println!("{}:", names.join(", "));
         ask(question, &names.join(","), several);
+        if names.len() > 1 && question.suggest.is_some() {
+            println!("    a package with another answer gets it alone, with its own --package");
+        }
     }
     for name in unknown {
         println!("{name}: not calculated, as it is no cargo package of its own");
     }
 }
 
-/// The questions about the package's own code and files. Two packages may be
+/// The questions about the package's own code, files and exports. Two packages may be
 /// asked the same words, and still each needs an answer of its own.
 fn own<'a>(one: &'a Done) -> impl Iterator<Item = &'a Question> {
-    one.proposal.questions.iter().filter(|q| !q.is_below())
+    one.proposal.questions.iter().filter(|q| !q.shared)
 }
 
 /// The questions about what lies below a package, each once, with every
@@ -485,7 +488,7 @@ fn own<'a>(one: &'a Done) -> impl Iterator<Item = &'a Question> {
 fn shared<'a>(done: &'a [Done]) -> Vec<(&'a Question, Vec<&'a str>)> {
     let mut all: Vec<(&Question, Vec<&str>)> = Vec::new();
     for one in done {
-        for question in one.proposal.questions.iter().filter(|q| q.is_below()) {
+        for question in one.proposal.questions.iter().filter(|q| q.shared) {
             match all.iter_mut().find(|(q, _)| *q == question) {
                 Some((_, names)) => names.push(&one.cfg.name),
                 None => all.push((question, vec![&one.cfg.name])),

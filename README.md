@@ -577,7 +577,8 @@ is never recorded by itself:
   it: `pubrel add --answers code,rule:demo.reach fixed "..."`. `internal` is
   an answer too. A question about what lies below several packages is printed
   once, under all their names, and `pubrel add --package demo,demo-cli` records
-  its answer for each. A question about a package's own code is always its own.
+  its answer for each; a package with another answer gets it alone. What is
+  asked about a package's own code, or what it re-exports, is asked of each.
 - **`--write`** records the calculated changes, and notes in each file what it
   was calculated from. Run again, it replaces or deletes only those of this
   branch that nobody has edited.

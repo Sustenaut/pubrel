@@ -85,8 +85,9 @@ usage: pubrel <command> [--package NAME]
   --help, -h, help        this text
 
 A repository whose release.json lists several `packages` names the one
-add, summary and prepare act on with --package NAME (or --package=NAME;
-add takes several, as NAME,NAME, and records the change for each), or releases every package that has changes with prepare --all. next
+add, summary and prepare act on with --package NAME (or --package=NAME),
+or releases every package that has changes with prepare --all. add takes
+several, as --package NAME,NAME, and records the change for each. next
 reports every package unless one is named; check, changelog and tag act
 on every package.";
 
