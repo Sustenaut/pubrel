@@ -579,14 +579,15 @@ is never recorded by itself:
   once, under all their names, and `pubrel add --package demo,demo-cli` records
   its answer for each; a package with another answer gets it alone. What is
   asked about a package's own code, or what it re-exports, is asked of each.
-- **`--links`** has the note suggested for a rule say what the rule was tested
-  on, where that is a server's answers: "A rate is used as the office gives it.
-  Partly proved, for these answers: The office gives a rate, recorded
-  2026-12-02; The office is down, with no answer from tax-office". It reads
-  `coverage/links.json`, which `pubtest links` makes from a traced run of the
-  suite (`make links`), and needs a pubdep that has `classify --links`. Nothing
-  is said of a rule whose scenarios name no such answer: they may have run on a
-  fake service. Nor of one that a proof holds for every case.
+- **`--links`** has the note suggested for a rule name the scenarios that ran on
+  a server's answers: "A rate is used as the office gives it. Partly proved, for
+  these answers: The office gives a rate; The office is down". Under the
+  question, a line for each says which: `recorded 2026-12-02`, `written by
+  hand`, or the faults its calls met. It reads `coverage/links.json`, which
+  `pubtest links` makes from a traced run of the suite (`make links`), and needs
+  a pubdep that has `classify --links`. Nothing is said of a rule whose scenarios
+  name no such answer: they may have run on a fake service. Nor of one that a
+  proof or a model holds.
 - **`--write`** records the calculated changes, and notes in each file what it
   was calculated from. Run again, it replaces or deletes only those of this
   branch that nobody has edited.

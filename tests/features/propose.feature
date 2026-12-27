@@ -183,23 +183,56 @@ Feature: The changes of a branch are calculated from what it moved
   @rule:pubrel.propose.shown-with
   Rule: With --links, a rule's suggested note says which answers it was shown with, and no more
 
-    Scenario: Recorded answers, answers written by hand, and faults
+    Scenario: The note names the scenarios, and the question what each ran on
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
       And pubdep says what moved, and of the rule's answers:
         """
         {"known": "shown", "answers": [
-          {"scenario": "The office gives a rate", "replays": {"cassette": "a.json", "source": "recorded", "at": "2026-12-02T10:00:00Z"}},
+          {"scenario": "The office gives a rate", "replays": {"cassette": "a/1.json", "source": "recorded", "at": "2026-12-02T10:00:00Z"}},
+          {"scenario": "The office gives a rate", "replays": {"cassette": "a/2.json", "source": "recorded", "at": "2026-12-02T11:00:00Z"}},
           {"scenario": "The old office", "replays": {"cassette": "b.json", "source": "written"}},
-          {"scenario": "The office is down", "faults": [{"on": "tax-office", "effect": "no-answer"}]},
-          {"scenario": "The office is busy", "replays": {"cassette": "a.json", "source": "recorded", "at": "2026-12-02T10:00:00Z"},
-           "faults": [{"on": "tax-office", "effect": "status 503", "nth": "first"}, {"on": "gh", "effect": "exit 1", "nth": "2"},
-                      {"on": "gh", "effect": "slow 86400", "nth": "after 3"}]}]}
+          {"scenario": "The office is busy", "replays": {"cassette": "a/1.json", "source": "recorded", "at": "2026-12-02T10:00:00Z"},
+           "faults": [{"on": "tax-office", "effect": "status 503", "nth": "first"}, {"on": "gh", "effect": "exit 1", "nth": "2"}]}]}
         """
       When a branch changes "src/lib.rs"
       And I run "pubrel propose origin/main --links"
       Then it succeeds
-      And it prints "asks rule:demo.rate: a new rule came with the code: A rate is used as the office gives it"
-      And it prints "added 'A rate is used as the office gives it. Partly proved, for these answers: The office gives a rate, recorded 2026-12-02; The old office, written by hand; The office is down, with no answer from tax-office; The office is busy, recorded 2026-12-02, with status 503 from tax-office at first and exit 1 from gh on call 2 and a slow answer from gh after call 3'"
+      And it prints "tested on: The office gives a rate (recorded 2026-12-02)"
+      And it prints "tested on: The old office (written by hand)"
+      And it prints "tested on: The office is busy (recorded 2026-12-02; status 503 from tax-office, on the first call; exit 1 from gh, on call 2)"
+      And it prints "added 'A rate is used as the office gives it. Partly proved, for these answers: The office gives a rate; The old office; The office is busy'"
+
+    Scenario Outline: The fault "<effect>" is said in words
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"known": "shown", "answers": [{"scenario": "Down", "faults": [{"on": "gh", "effect": "<effect>"<nth>}]}]}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "tested on: Down (<words>)"
+
+      Examples:
+        | effect        | nth               | words                                |
+        | no-answer     |                  | no answer from gh                    |
+        | slow 86400    |                  | a slow answer from gh                |
+        | malformed     |                  | an answer from gh that can't be read |
+        | timeout       |                  | gh did not finish in time            |
+        | not-installed |                  | gh not installed                     |
+        | status 404    | , "nth": "after 3" | status 404 from gh, after call 3     |
+
+    Scenario: As JSON a question has what each scenario ran on
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"known": "shown", "answers": [{"scenario": "Down", "faults": [{"on": "gh", "effect": "timeout"}]}]}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links --json"
+      Then it succeeds
+      And the JSON it prints has "packages.0.questions.0.tested.0.scenario" equal to "Down"
+      And the JSON it prints has "packages.0.questions.0.tested.0.on.0" equal to "gh did not finish in time"
 
     Scenario Outline: Nothing is said of <what>
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
@@ -211,6 +244,7 @@ Feature: The changes of a branch are calculated from what it moved
       And I run "pubrel propose origin/main --links"
       Then it succeeds
       And it prints "<category> 'A rate is used as the office gives it'"
+      And it does not print "tested on"
 
       Examples:
         | what                                 | moved | known  | category | answers                                                                       |

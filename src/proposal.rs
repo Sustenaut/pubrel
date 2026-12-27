@@ -445,7 +445,12 @@ fn as_json(done: &[Done], unknown: &[&str]) -> Value {
                     json!({"from": n.from, "category": n.change.category, "change": n.change.change})
                 }).collect::<Vec<_>>(),
                 "questions": questions.map(|q| {
-                    json!({"name": q.name, "ask": q.ask, "suggest": q.suggest.as_ref().map(said)})
+                    json!({
+                        "name": q.name, "ask": q.ask, "suggest": q.suggest.as_ref().map(said),
+                        "tested": q.tested.iter()
+                            .map(|t| json!({"scenario": t.scenario, "on": t.on}))
+                            .collect::<Vec<_>>(),
+                    })
                 }).collect::<Vec<_>>(),
                 "written": kept(one).map(|w| {
                     let mut row = said(&w.change);
@@ -520,6 +525,9 @@ fn shared<'a>(done: &'a [Done]) -> Vec<(&'a Question, Vec<&'a str>)> {
 /// Print a question, and the command that answers it for `packages`.
 fn ask(question: &Question, packages: &str, several: bool) {
     println!("  asks {}: {}", question.name, question.ask);
+    for one in &question.tested {
+        println!("    tested on: {} ({})", one.scenario, one.on.join("; "));
+    }
     if let Some(suggest) = &question.suggest {
         let add = answer(packages, &question.name, suggest, several);
         println!("    for example: {add}");
