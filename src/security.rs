@@ -521,6 +521,7 @@ mod tests {
         assert_eq!(last_line(""), "");
     }
 
+    // covers: security::shell, security::last_line
     #[test]
     fn a_result_is_read_from_stdout_and_warnings_on_stderr_are_ignored() {
         // As cargo deny prints them: the summary on stdout, warnings after

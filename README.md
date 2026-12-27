@@ -98,7 +98,7 @@ the last release, under Cargo's flavour of semantic versioning, the one
 
 | Category | Meaning | From 1.0.0 | Below 1.0.0 |
 |---|---|---|---|
-| `changed`, `removed` | an already-published interface changed: commands, flags, output, exit codes, file formats, object shapes | major | minor |
+| `changed`, `removed` | an already-published interface changed: commands, flags, output that a program reads, exit codes, file formats, object shapes | major | minor |
 | `added` | a new feature | minor | patch |
 | `fixed`, `security` | the same functionality | patch | patch |
 | `internal` | code changed, nothing users run did: a refactor, a crate moved | none | none |
@@ -723,6 +723,8 @@ any of the following is recorded as `changed` or `removed`:
     several packages and no `--package` is given, it prints one line per
     package: `NAME VERSION`, or `NAME: ` followed by why there is nothing
     to release.
+  - `pubrel propose --json` prints the suggested notes and the questions, and
+    `pubrel ready --json` the packages with a release due, as JSON.
 
   All other output is for people.
 - **Files it reads and writes:** `release.json`, each package's

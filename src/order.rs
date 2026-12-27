@@ -210,6 +210,7 @@ mod tests {
         assert_eq!(names(&order), ["algo", "core", "cli"]);
     }
 
+    // covers: order::by_dependency
     #[test]
     fn packages_with_no_order_between_them_keep_release_json_order() {
         let root = Path::new("/repo");
@@ -223,6 +224,7 @@ mod tests {
         assert_eq!(names(&order), ["cli", "core", "algo"]);
     }
 
+    // covers: order::by_dependency
     #[test]
     fn a_cycle_is_refused() {
         let root = Path::new("/repo");
