@@ -669,10 +669,27 @@ def is_program(pkg, crate: str):
 
 @given(parsers.parse('"{crate}" uses "{name}", at "{version}" in Cargo.lock on main'))
 def locked_on_main(pkg, name: str, version: str, crate: str):
-    manifest = pkg.root / "Cargo.toml"
-    manifest.write_text(f'{manifest.read_text()}\n[dependencies]\n{name} = "{version.split(".")[0]}"\n')
+    lock_on_main(pkg, name, version, {crate: "Cargo.toml"})
+
+
+@given(parsers.parse('"demo" and "demo-algo" each use "{name}", at "{version}" in Cargo.lock on main'))
+def both_locked_on_main(pkg, name: str, version: str):
+    lock_on_main(pkg, name, version, {"demo": str(Path(pkg.source).parents[1] / "Cargo.toml"),
+                                      "demo-algo": "crates/algo/Cargo.toml"})
+
+
+def lock_on_main(pkg, name: str, version: str, crates: dict[str, str]):
+    """Each crate asks for `name` in its manifest, and the lock has it at `version`."""
+    for path in crates.values():
+        manifest = pkg.root / path
+        text = manifest.read_text()
+        if "[dependencies]\n" not in text:
+            text += "\n[dependencies]\n"
+        manifest.write_text(text.replace("[dependencies]\n", f'[dependencies]\n{name} = "{version.split(".")[0]}"\n'))
+    packages = "".join(
+        f'[[package]]\nname = "{crate}"\nversion = "0.1.0"\ndependencies = ["{name}"]\n\n' for crate in crates)
     (pkg.root / "Cargo.lock").write_text(
-        f'version = 4\n\n[[package]]\nname = "{crate}"\nversion = "0.1.0"\ndependencies = ["{name}"]\n\n'
+        f'version = 4\n\n{packages}'
         f'[[package]]\nname = "{name}"\nversion = "{version}"\nsource = "registry+https://example.org"\n')
     pkg.commit("lock it")
     pkg.git("push", "-q", "origin", "main")

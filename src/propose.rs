@@ -208,6 +208,14 @@ pub struct Question {
     pub suggest: Option<Change>,
 }
 
+impl Question {
+    /// Whether it asks about what lies below the package, which others may be
+    /// built on too, rather than about the package's own code and files.
+    pub fn is_below(&self) -> bool {
+        self.name.starts_with("below:")
+    }
+}
+
 /// What a branch's changes to a package come to.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Proposal {

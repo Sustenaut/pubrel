@@ -353,6 +353,49 @@ Feature: The changes of a branch are calculated from what it moved
       Then it succeeds
       And it prints "asks below:dependencies: dependencies from outside moved: serde 1.0.1 → 1.0.2"
 
+    Scenario: What moved below two programs is asked once, and answered once for both
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And "demo" is a program
+      And "demo-algo" is a program
+      And "demo" and "demo-algo" each use "serde", at "1.0.1" in Cargo.lock on main
+      And pubdep says what moved:
+        | since    | crate     | code  |
+        | the base | demo      | below |
+        | the base | demo-algo | below |
+      When a branch starts
+      And "Cargo.lock" has "1.0.1" replaced by "1.0.2"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints:
+        """
+        demo-algo, demo:
+          asks below:dependencies: dependencies from outside moved: serde 1.0.1 → 1.0.2
+            for example: pubrel add --package demo-algo,demo --answers below:dependencies internal 'Uses serde 1.0.1 → 1.0.2'
+        """
+      When I run "pubrel add --package demo-algo,demo --answers below:dependencies internal 'Uses serde 1.0.2'"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints:
+        """
+        demo-algo:
+          written internal: Uses serde 1.0.2
+        demo:
+          written internal: Uses serde 1.0.2
+        """
+
+    Scenario: Two packages asked the same about their own code are each asked
+      Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
+      And pubdep says what moved:
+        | since    | crate     | code |
+        | the base | demo      | own  |
+        | the base | demo-algo | own  |
+      When a branch changes "crates/algo/src/lib.rs"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints "pubrel add --package demo-algo --answers code"
+      And it prints "pubrel add --package demo --answers code"
+      And it does not print "demo-algo, demo:"
+
     Scenario Outline: A library's users have a lock of their own, so only the version it asks for reaches them
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
       And "demo" uses "serde", at "1.0.1" in Cargo.lock on main

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::manifest::Kind;
 use crate::order::{self, Member};
-use crate::propose::{self, Lower, Moved, Note, Other, Package, Proposal, Waiting};
+use crate::propose::{self, Lower, Moved, Note, Other, Package, Proposal, Question, Waiting};
 use crate::record::{self, Calculated, Change, Config, Origin};
 use crate::{api, at, fragment_names, fragment_names_at, lock_text, packages, record_change, run};
 
@@ -444,6 +444,12 @@ fn print(done: &[Done], unknown: &[&str], write: bool, several: bool) {
         println!("nothing to record");
     }
     for one in done {
+        let only_shared = one.proposal.notes.is_empty()
+            && kept(one).next().is_none()
+            && own(one).next().is_none();
+        if only_shared {
+            continue;
+        }
         println!("{}:", one.cfg.name);
         let verb = if write { "recorded" } else { "calculated" };
         for note in &one.proposal.notes {
@@ -455,23 +461,53 @@ fn print(done: &[Done], unknown: &[&str], write: bool, several: bool) {
                 waiting.change.category, waiting.change.change
             );
         }
-        for question in &one.proposal.questions {
-            println!("  asks {}: {}", question.name, question.ask);
-            if let Some(suggest) = &question.suggest {
-                let add = answer(one.cfg, &question.name, suggest, several);
-                println!("    for example: {add}");
-            }
+        for question in own(one) {
+            ask(question, &one.cfg.name, several);
         }
+    }
+    for (question, names) in shared(done) {
+        println!("{}:", names.join(", "));
+        ask(question, &names.join(","), several);
     }
     for name in unknown {
         println!("{name}: not calculated, as it is no cargo package of its own");
     }
 }
 
+/// The questions about the package's own code and files. Two packages may be
+/// asked the same words, and still each needs an answer of its own.
+fn own<'a>(one: &'a Done) -> impl Iterator<Item = &'a Question> {
+    one.proposal.questions.iter().filter(|q| !q.is_below())
+}
+
+/// The questions about what lies below a package, each once, with every
+/// package it is asked of: one move below is one thing to find out.
+fn shared<'a>(done: &'a [Done]) -> Vec<(&'a Question, Vec<&'a str>)> {
+    let mut all: Vec<(&Question, Vec<&str>)> = Vec::new();
+    for one in done {
+        for question in one.proposal.questions.iter().filter(|q| q.is_below()) {
+            match all.iter_mut().find(|(q, _)| *q == question) {
+                Some((_, names)) => names.push(&one.cfg.name),
+                None => all.push((question, vec![&one.cfg.name])),
+            }
+        }
+    }
+    all
+}
+
+/// Print a question, and the command that answers it for `packages`.
+fn ask(question: &Question, packages: &str, several: bool) {
+    println!("  asks {}: {}", question.name, question.ask);
+    if let Some(suggest) = &question.suggest {
+        let add = answer(packages, &question.name, suggest, several);
+        println!("    for example: {add}");
+    }
+}
+
 /// The command that answers a question with what it suggests.
-fn answer(cfg: &Config, name: &str, suggest: &Change, several: bool) -> String {
+fn answer(packages: &str, name: &str, suggest: &Change, several: bool) -> String {
     let package = if several {
-        format!(" --package {}", cfg.name)
+        format!(" --package {packages}")
     } else {
         String::new()
     };
