@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrel propose BASE` works out the changes to record from what a branch moved, as pubdep reads it, and asks about what the code can't say. `--write` records the ones it is sure of, and `pubrel add --answers NAME` answers a question. It needs pubdep 0.2.1 or later"
+}

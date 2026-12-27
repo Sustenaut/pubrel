@@ -1,0 +1,463 @@
+//! `pubrel propose`: what a branch moved, read from git, pubdep and cargo,
+//! given to [`crate::propose`], and what that says printed or written.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use crate::manifest::Kind;
+use crate::order::{self, Member};
+use crate::propose::{self, Lower, Moved, Note, Other, Package, Proposal, Waiting};
+use crate::record::{self, Calculated, Change, Config, Origin};
+use crate::{api, at, fragment_names, fragment_names_at, lock_text, packages, record_change, run};
+
+/// What the branch changed, the same for every package.
+struct Branch {
+    /// The commit HEAD left the base at.
+    base: String,
+    /// Every changed file, committed or not, from the root.
+    changed: Vec<String>,
+    /// The workspace's crates.
+    members: Vec<Member>,
+    /// What moved in each crate since the base.
+    moved: Vec<Moved>,
+    /// `Cargo.lock` at the base, and now.
+    locks: Option<(String, String)>,
+    /// What moved since a release's tag, by tag: a run each, when asked for.
+    since: RefCell<BTreeMap<String, Result<Vec<Moved>, String>>>,
+}
+
+/// What was worked out for one package.
+struct Done<'a> {
+    cfg: &'a Config,
+    waiting: Vec<Waiting>,
+    proposal: Proposal,
+}
+
+/// `pubrel propose BASE`: the packages this branch moves something in, or
+/// the one named, each with its calculated notes and its questions.
+pub fn command(base: &str, package: Option<&str>, write: bool, json: bool) -> Result<(), String> {
+    let all = packages()?;
+    if let Some(name) = package
+        && !all.iter().any(|cfg| cfg.name == name)
+    {
+        return Err(format!("release.json lists no package {name}"));
+    }
+    let root = &all.first().ok_or("release.json lists no package")?.root;
+    let (known, unknown): (Vec<&Config>, Vec<&Config>) =
+        all.iter().partition(|cfg| cfg.kind == Kind::CargoPackage);
+    let mut done: Vec<Done> = Vec::new();
+    let changed = changed(root, base)?;
+    if !known.is_empty() {
+        let branch = Branch::read(root, changed.clone())?;
+        // Lower crates first: what they come to is part of what's above them.
+        for cfg in order::by_dependency(&known, &all, &branch.members)? {
+            let found = branch.package(cfg, &done)?;
+            done.push(found);
+        }
+    }
+    let wanted = |cfg: &Config| package.is_none_or(|name| cfg.name == name);
+    done.retain(|one| {
+        let none = one.proposal == Proposal::default() && kept(one).next().is_none();
+        wanted(one.cfg) && !none
+    });
+    let unknown: Vec<&str> = unknown
+        .into_iter()
+        .filter(|cfg| wanted(cfg) && changed.1.iter().any(|p| cfg.owns(p)))
+        .map(|cfg| cfg.name.as_str())
+        .collect();
+    if write {
+        for one in &done {
+            settle(one)?;
+        }
+    }
+    if json {
+        println!("{:#}", as_json(&done, &unknown));
+    } else {
+        print(&done, &unknown, write, all.len() > 1);
+    }
+    Ok(())
+}
+
+/// The commit HEAD left `base` at, and every file changed since, committed
+/// or not.
+fn changed(root: &Path, base: &str) -> Result<(String, Vec<String>), String> {
+    let git = |args: &[&str]| run("git", args, root);
+    let base = git(&["merge-base", base, "HEAD"])?.trim().to_owned();
+    // Unquoted and one to a NUL, so that a name is read as it is.
+    let mut paths = git(&["diff", "--name-only", "--no-renames", "-z", &base])?;
+    paths += &git(&["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let paths: BTreeSet<&str> = paths.split('\0').filter(|p| !p.is_empty()).collect();
+    Ok((base, paths.into_iter().map(str::to_owned).collect()))
+}
+
+/// What `pubdep classify` says moved since a commit or a tag.
+fn classify(root: &Path, since: &str) -> Result<Vec<Moved>, String> {
+    let own = root.join(".venv/bin/pubdep");
+    let pubdep = if own.exists() {
+        own.to_string_lossy().into_owned()
+    } else {
+        "pubdep".to_owned()
+    };
+    propose::read(&run(&pubdep, &["classify", since, "--json"], root)?)
+}
+
+impl Branch {
+    fn read(root: &Path, (base, changed): (String, Vec<String>)) -> Result<Self, String> {
+        let metadata = run(
+            "cargo",
+            &[
+                "metadata",
+                "--no-deps",
+                "--format-version",
+                "1",
+                "--offline",
+            ],
+            root,
+        )?;
+        let locks = changed
+            .iter()
+            .any(|p| p == "Cargo.lock")
+            .then(|| {
+                let before = run("git", &["show", &format!("{base}:Cargo.lock")], root).ok()?;
+                Some((
+                    before,
+                    std::fs::read_to_string(root.join("Cargo.lock")).ok()?,
+                ))
+            })
+            .flatten();
+        Ok(Self {
+            members: order::members(&metadata)?,
+            moved: classify(root, &base)?,
+            base,
+            changed,
+            locks,
+            since: RefCell::default(),
+        })
+    }
+
+    fn package<'a>(&self, cfg: &'a Config, lower: &[Done]) -> Result<Done<'a>, String> {
+        let name = cfg.crate_name()?;
+        let row = |of: &[Moved]| of.iter().find(|m| m.cublet == name).cloned();
+        let since_base = row(&self.moved);
+        let named = since_base
+            .as_ref()
+            .is_some_and(|m| !(m.lost.is_empty() && m.gained.is_empty()));
+        let since_release = if named {
+            self.since_release(cfg).map(|all| {
+                // Nothing moved since the release: this branch put it back.
+                row(&all).unwrap_or_default()
+            })
+        } else {
+            Ok(Moved::default())
+        };
+        let waiting = self.waiting(cfg)?;
+        let dir = cfg.root.join(cfg.manifest_dir());
+        let library = is_library(&dir)?;
+        let package = Package {
+            library,
+            others: self.others(cfg)?,
+            lower: self.lower(&name, lower)?,
+            since_base,
+            since_release,
+            outside: self.outside(cfg, &name, library)?,
+            waiting,
+        };
+        let proposal = propose::propose(&package, |categories| {
+            if !cfg.semver_checks {
+                return Err(
+                    "release.json doesn't set `semver-checks` for it, and pubdep can't see \
+                     every break"
+                        .to_owned(),
+                );
+            }
+            let baseline = record::published_version(cfg, lock_text(cfg).as_deref())?
+                .ok_or("it has no release yet")?;
+            api::check(cfg, &baseline, categories).map(|_| ())
+        });
+        Ok(Done {
+            cfg,
+            waiting: package.waiting,
+            proposal,
+        })
+    }
+
+    fn since_release(&self, cfg: &Config) -> Result<Vec<Moved>, String> {
+        let last = record::published_version(cfg, lock_text(cfg).as_deref())?
+            .ok_or("it has no release yet")?;
+        let tag = cfg.git_tag(&last);
+        self.since
+            .borrow_mut()
+            .entry(tag.clone())
+            .or_insert_with(|| classify(&cfg.root, &tag))
+            .clone()
+    }
+
+    /// The notes waiting, and which of them this branch adds.
+    fn waiting(&self, cfg: &Config) -> Result<Vec<Waiting>, String> {
+        let before = fragment_names_at(cfg, &self.base)?;
+        let dir = cfg.unreleased_rel();
+        fragment_names(cfg)?
+            .into_iter()
+            .map(|file| {
+                let path = format!("{dir}/{file}");
+                let text = std::fs::read_to_string(cfg.root.join(&path))
+                    .map_err(|e| format!("{path}: {e}"))?;
+                Ok(Waiting {
+                    change: record::change(&text, &path)?,
+                    origin: record::origin(&text),
+                    mine: !before.contains(&file),
+                    file,
+                })
+            })
+            .collect()
+    }
+
+    /// The changed files of a crate that pubdep reads nothing from.
+    fn others(&self, cfg: &Config) -> Result<Vec<Other>, String> {
+        let dir = PathBuf::from(cfg.manifest_dir());
+        let manifest = dir.join("Cargo.toml");
+        let now = std::fs::read_to_string(cfg.root.join(&manifest))
+            .map_err(|e| format!("{}: {e}", manifest.display()))?;
+        let spec = propose::spec(&now);
+        let mut out = Vec::new();
+        for path in self.changed.iter().filter(|p| cfg.owns(p)) {
+            let inside = Path::new(path)
+                .strip_prefix(&dir)
+                .unwrap_or(Path::new(path));
+            let read = inside == Path::new("build.rs")
+                || (inside.starts_with("src") && inside.extension().is_some_and(|e| e == "rs"))
+                || spec.as_deref().is_some_and(|s| inside == Path::new(s));
+            // Written from what is asked about already.
+            let made = inside.file_name().is_some_and(|n| n == "cublets.json")
+                || Path::new(path) == cfg.changelog;
+            if read || made || path == "Cargo.lock" {
+                continue;
+            }
+            let mut what = String::new();
+            let mut quiet = propose::quiet_path(inside) || propose::left_out(&now, inside);
+            if Path::new(path) == manifest
+                && let Some(before) = at(cfg, &self.base, path)
+            {
+                what = propose::manifest_keys(&before, &now)?.join(", ");
+                quiet = what.is_empty();
+            }
+            out.push(Other {
+                path: path.clone(),
+                what,
+                quiet,
+            });
+        }
+        Ok(out)
+    }
+
+    /// The dependencies from outside that moved for a crate's users. A lock
+    /// is a program's: a library's users have one of their own.
+    fn outside(&self, cfg: &Config, name: &str, library: bool) -> Result<Vec<String>, String> {
+        if !library {
+            return match &self.locks {
+                Some((before, now)) => propose::outside(before, now, &self.built_with(name)),
+                None => Ok(Vec::new()),
+            };
+        }
+        let manifest = Path::new(&cfg.manifest_dir()).join("Cargo.toml");
+        let paths = [
+            manifest.to_string_lossy().into_owned(),
+            "Cargo.toml".to_owned(),
+        ];
+        if !paths.iter().any(|p| self.changed.contains(p)) {
+            return Ok(Vec::new());
+        }
+        let before = paths
+            .each_ref()
+            .map(|p| at(cfg, &self.base, p).unwrap_or_default());
+        let now = paths
+            .each_ref()
+            .map(|p| std::fs::read_to_string(cfg.root.join(p)).unwrap_or_default());
+        propose::asked(
+            before.each_ref().map(String::as_str),
+            now.each_ref().map(String::as_str),
+        )
+    }
+
+    /// The workspace's crates that `name` is built with, near or far, itself
+    /// too, and what each uses to build.
+    fn built_with(&self, name: &str) -> BTreeMap<&str, &BTreeSet<String>> {
+        let mut out = BTreeMap::new();
+        let mut next = vec![name];
+        while let Some(one) = next.pop() {
+            for member in self.members.iter().filter(|m| m.name == one) {
+                if out
+                    .insert(member.name.as_str(), &member.depends_on)
+                    .is_none()
+                {
+                    next.extend(member.depends_on.iter().map(String::as_str));
+                }
+            }
+        }
+        out
+    }
+
+    /// The crates `name` is built on, near or far, whose own code moved.
+    fn lower(&self, name: &str, done: &[Done]) -> Result<Vec<Lower>, String> {
+        let built = self.built_with(name);
+        let mut out = Vec::new();
+        for moved in &self.moved {
+            let one = moved.cublet.as_str();
+            if moved.code != "own" || one == name || !built.contains_key(one) {
+                continue;
+            }
+            let mut lower = Lower {
+                name: moved.cublet.clone(),
+                notes: Vec::new(),
+                open: true, // a crate no package releases on its own has no notes to go by
+            };
+            for one in done {
+                if one.cfg.crate_name()? == moved.cublet {
+                    lower.open = !one.proposal.questions.is_empty();
+                    lower.notes = one
+                        .proposal
+                        .notes
+                        .iter()
+                        .map(|n| n.change.clone())
+                        .collect();
+                    lower.notes.extend(kept(one).map(|w| w.change.clone()));
+                }
+            }
+            out.push(lower);
+        }
+        Ok(out)
+    }
+}
+
+/// The notes this branch adds that a person wrote.
+fn kept<'a>(one: &'a Done) -> impl Iterator<Item = &'a Waiting> {
+    one.waiting
+        .iter()
+        .filter(|w| w.mine && w.calculated().is_none())
+}
+
+/// Whether other crates can use the crate in `dir`.
+fn is_library(dir: &Path) -> Result<bool, String> {
+    let path = dir.join("Cargo.toml");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(dir.join("src/lib.rs").exists() || propose::names_library(&text))
+}
+
+/// Write the settled notes: a calculated one this branch added is replaced
+/// or removed where something else is calculated now, and one a person wrote
+/// or rewrote is left alone.
+fn settle(one: &Done) -> Result<(), String> {
+    let mut new: Vec<&Note> = one.proposal.notes.iter().collect();
+    let dir = one.cfg.root.join(one.cfg.unreleased_rel());
+    for waiting in &one.waiting {
+        let Some(from) = waiting.calculated() else {
+            continue;
+        };
+        let path = dir.join(&waiting.file);
+        let Some(at) = new.iter().position(|n| n.from == from) else {
+            std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            continue;
+        };
+        let note = new.remove(at);
+        if note.change != waiting.change {
+            record::write_change(&path, &note.change, &origin(note))?;
+        }
+    }
+    for note in new {
+        record_change(one.cfg, &note.change, &origin(note))?;
+    }
+    Ok(())
+}
+
+fn origin(note: &Note) -> Origin {
+    Origin {
+        answers: Vec::new(),
+        calculated: Some(Calculated {
+            from: note.from.clone(),
+            change: note.change.clone(),
+        }),
+    }
+}
+
+fn as_json(done: &[Done], unknown: &[&str]) -> Value {
+    let said = |change: &Change| json!({"category": change.category, "change": change.change});
+    let packages: Vec<Value> = done
+        .iter()
+        .map(|one| {
+            let notes = one.proposal.notes.iter();
+            let questions = one.proposal.questions.iter();
+            json!({
+                "package": one.cfg.name,
+                "notes": notes.map(|n| {
+                    json!({"from": n.from, "category": n.change.category, "change": n.change.change})
+                }).collect::<Vec<_>>(),
+                "questions": questions.map(|q| {
+                    json!({"name": q.name, "ask": q.ask, "suggest": q.suggest.as_ref().map(said)})
+                }).collect::<Vec<_>>(),
+                "written": kept(one).map(|w| {
+                    let mut row = said(&w.change);
+                    row["answers"] = json!(w.origin.answers);
+                    row
+                }).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    json!({"packages": packages, "not_calculated": unknown})
+}
+
+fn print(done: &[Done], unknown: &[&str], write: bool, several: bool) {
+    if done.is_empty() && unknown.is_empty() {
+        println!("nothing to record");
+    }
+    for one in done {
+        println!("{}:", one.cfg.name);
+        let verb = if write { "recorded" } else { "calculated" };
+        for note in &one.proposal.notes {
+            println!("  {verb} {}: {}", note.change.category, note.change.change);
+        }
+        for waiting in kept(one) {
+            println!(
+                "  written {}: {}",
+                waiting.change.category, waiting.change.change
+            );
+        }
+        for question in &one.proposal.questions {
+            println!("  asks {}: {}", question.name, question.ask);
+            if let Some(suggest) = &question.suggest {
+                let add = answer(one.cfg, &question.name, suggest, several);
+                println!("    for example: {add}");
+            }
+        }
+    }
+    for name in unknown {
+        println!("{name}: not calculated, as it is no cargo package of its own");
+    }
+}
+
+/// The command that answers a question with what it suggests.
+fn answer(cfg: &Config, name: &str, suggest: &Change, several: bool) -> String {
+    let package = if several {
+        format!(" --package {}", cfg.name)
+    } else {
+        String::new()
+    };
+    format!(
+        "pubrel add{package} --answers {} {} {}",
+        shell(name),
+        suggest.category,
+        shell(&suggest.change)
+    )
+}
+
+/// One word of a shell's command, whatever is in it.
+fn shell(text: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_./:".contains(c);
+    if !text.is_empty() && text.chars().all(plain) {
+        text.to_owned()
+    } else {
+        format!("'{}'", text.replace('\'', "'\\''"))
+    }
+}

@@ -428,6 +428,50 @@ pub struct Change {
     pub change: String,
 }
 
+/// Where a recorded change comes from, for `pubrel propose`. A release
+/// carries none of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Origin {
+    /// The questions it answers, by name.
+    pub answers: Vec<String>,
+    /// What `pubrel propose --write` calculated it from.
+    pub calculated: Option<Calculated>,
+}
+
+/// A calculated change: what from, and the change as it was written, which
+/// tells whether a person has edited it since.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Calculated {
+    /// What it was calculated from.
+    pub from: String,
+    /// The change as calculated.
+    pub change: Change,
+}
+
+/// Where the change in a file's text comes from; nothing for one that
+/// doesn't say.
+#[must_use]
+pub fn origin(text: &str) -> Origin {
+    let json: Value = serde_json::from_str(text).unwrap_or_default();
+    let made = json.get("calculated");
+    let field = |key: &str| Some(made?.get(key)?.as_str()?.to_owned());
+    Origin {
+        answers: json
+            .get("answers")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|a| a.as_str().map(str::to_owned))
+            .collect(),
+        calculated: field("from")
+            .zip(field("category").zip(field("change")))
+            .map(|(from, (category, change))| Calculated {
+                from,
+                change: Change { category, change },
+            }),
+    }
+}
+
 /// The file in the unreleased directory that holds the next release's
 /// summary; every other `.json` file there is one change.
 pub const SUMMARY: &str = "summary.md";
@@ -531,14 +575,25 @@ pub fn fragment_name(stamp: &str, change: &str, taken: impl Fn(&str) -> bool) ->
     name
 }
 
-/// Write one change to `path`, creating its directory if need be.
+/// Write one change to `path`, with where it comes from if that is known,
+/// creating its directory if need be.
 ///
 /// # Errors
 ///
 /// Returns a message if the directory cannot be created or the file cannot
 /// be written.
-pub fn write_change(path: &Path, row: &Change) -> Result<(), String> {
-    let json = json!({"category": row.category, "change": row.change});
+pub fn write_change(path: &Path, row: &Change, origin: &Origin) -> Result<(), String> {
+    let mut json = json!({"category": row.category, "change": row.change});
+    if !origin.answers.is_empty() {
+        json["answers"] = json!(origin.answers);
+    }
+    if let Some(made) = &origin.calculated {
+        json["calculated"] = json!({
+            "from": made.from,
+            "category": made.change.category,
+            "change": made.change.change,
+        });
+    }
     write_text(
         path,
         &(serde_json::to_string_pretty(&json).map_err(|e| e.to_string())? + "\n"),

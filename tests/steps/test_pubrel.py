@@ -36,6 +36,7 @@ scenarios("../features/unfinished.feature")
 scenarios("../features/fragments.feature")
 scenarios("../features/ready.feature")
 scenarios("../features/publish.feature")
+scenarios("../features/propose.feature")
 
 
 # --- givens ------------------------------------------------------------------
@@ -590,6 +591,121 @@ def api_last_checked(pkg, crate: str, tag: str, level: str):
     expected = ["semver-checks", "check-release", "--package", crate,
                 "--baseline-rev", tag, "--release-type", level]
     assert calls and calls[-1] == expected, calls
+
+
+# --- calculated changes ----------------------------------------------------------
+
+
+def pubdep_row(row: dict[str, str]) -> dict:
+    """What `pubdep classify --json` says of one crate, from a table's row:
+    `lost` and `gained` hold a line each, parted by `; `, and `rule` one rule
+    as `MOVED ID: SENTENCE`."""
+    lines = {key: [line for line in row.get(key, "").split("; ") if line] for key in ("lost", "gained")}
+    promises = []
+    if row.get("rule"):
+        moved, rule, says = re.fullmatch(r"(\w+) (\S+): (.*)", row["rule"]).groups()
+        promises.append({"rule": rule, "says": says, "moved": moved, "known": "shown", "by": [], "cases": [],
+                         "assumes": None})
+    return {"cublet": row["crate"], "class": "unknown", "code": row["code"], "contract": False,
+            "interface": "broken" if lines["lost"] else "additive" if lines["gained"] else "same",
+            "behaviour": "changed" if promises else "same", "moved": [], **lines, "promises": promises}
+
+
+@given("pubdep says what moved:")
+@when("pubdep now says what moved:")
+def pubdep_says(pkg, datatable):
+    """pubdep's stand-in: a row for each crate and what it is compared with,
+    `the base` or a release's tag. The base's answer comes first, as pubrel
+    asks for it first, by a commit no scenario can name beforehand."""
+    said: dict[str, list[dict]] = {"the base": []}
+    for cells in datatable[1:]:
+        row = dict(zip(datatable[0], cells, strict=True))
+        said.setdefault(row["since"], []).append(pubdep_row(row))
+    pkg.standins.add_turns("pubdep", [
+        {"args": f"classify {'*' if since == 'the base' else since} --json", "stdout": json.dumps(rows)}
+        for since, rows in said.items()])
+
+
+@given("pubdep says nothing moved")
+def pubdep_says_nothing(pkg):
+    pkg.standins.add("pubdep", out="[]\n")
+
+
+@given(parsers.parse('main has "{category}" "{change}" waiting for release'))
+def waiting_on_main(pkg, category: str, change: str):
+    pkg.add(category, change)
+    pkg.commit("record a change")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@given(parsers.parse('release.json counts "{path}" as code'))
+def counts_as_code(pkg, path: str):
+    config = json.loads((pkg.root / "release.json").read_text())
+    config["code"].append(path)
+    (pkg.root / "release.json").write_text(json.dumps(config, indent=2))
+    pkg.commit(f"{path} is code")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@when("a branch starts")
+def branch_starts(pkg):
+    pkg.git("checkout", "-q", "-b", "feature")
+
+
+@given(parsers.parse('"{crate}" is a program'))
+def is_program(pkg, crate: str):
+    src = pkg.root / {"demo": Path(pkg.source).parent, "demo-algo": "crates/algo/src"}[crate]
+    (src / "lib.rs").rename(src / "main.rs")
+    pkg.commit(f"{crate} is a program")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@given(parsers.parse('"{crate}" uses "{name}", at "{version}" in Cargo.lock on main'))
+def locked_on_main(pkg, name: str, version: str, crate: str):
+    manifest = pkg.root / "Cargo.toml"
+    manifest.write_text(f'{manifest.read_text()}\n[dependencies]\n{name} = "{version.split(".")[0]}"\n')
+    (pkg.root / "Cargo.lock").write_text(
+        f'version = 4\n\n[[package]]\nname = "{crate}"\nversion = "0.1.0"\ndependencies = ["{name}"]\n\n'
+        f'[[package]]\nname = "{name}"\nversion = "{version}"\nsource = "registry+https://example.org"\n')
+    pkg.commit("lock it")
+    pkg.git("push", "-q", "origin", "main")
+
+
+@when(parsers.parse('"{path}" has "{old}" replaced by "{new}"'))
+def replaced(pkg, path: str, old: str, new: str):
+    target = pkg.root / path
+    text = target.read_text()
+    assert old in text, text
+    target.write_text(text.replace(old, new.replace("\\n", "\n")))
+
+
+@when(parsers.parse('the change recorded as "{old}" is rewritten as "{new}"'))
+def rewritten(pkg, old: str, new: str):
+    for path in (pkg.root / "corpus" / "publets").glob("*/unreleased/*.json"):
+        row = json.loads(path.read_text())
+        if row["change"] == old:
+            path.write_text(json.dumps({**row, "change": new}, indent=2) + "\n")
+            return
+    raise AssertionError(f"no change says {old!r}")
+
+
+@then("the unreleased changes are:")
+def changes_are(pkg, datatable):
+    """Every change waiting for release, whatever else its file says."""
+    rows = [[row["category"], row["change"]] for row in pkg.unreleased()]
+    assert sorted(rows) == sorted(datatable[1:]), rows
+
+
+@then(parsers.re(r'"(?P<package>[^"]+)" is asked (nothing|"(?P<name>[^"]+)" alone)'))
+def asked(pubtest_ctx, package: str, name: str | None):
+    said = {one["package"]: [question["name"] for question in one["questions"]]
+            for one in json.loads(pubtest_ctx.outcome.stdout)["packages"]}
+    assert said.get(package, []) == ([name] if name else []), said
+
+
+@then("no question is asked")
+def no_question(pubtest_ctx):
+    assert "asks " not in pubtest_ctx.outcome.stdout, pubtest_ctx.outcome.stdout
 
 
 # --- summaries -----------------------------------------------------------------
