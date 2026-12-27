@@ -66,7 +66,7 @@ deletes it. Reading it will be dropped in a later release.
 | `init` | Writes `release.json`. |
 | `add CATEGORY CHANGE...` | Records a change under one of `changed`, `removed`, `added`, `fixed`, `security`, `internal`, in a new file in `unreleased/`. |
 | `add --answers NAME[,NAME] CATEGORY CHANGE...` | The same, answering questions that `propose` asks, by name. |
-| `propose BASE [--write] [--json]` | Works out the changes to record from what the branch moved, and asks about what the code can't say. `--write` records the ones it is sure of. See [Calculated changes](#calculated-changes). |
+| `propose BASE [--links] [--write] [--json]` | Works out the changes to record from what the branch moved, and asks about what the code can't say. `--write` records the ones it is sure of. See [Calculated changes](#calculated-changes). |
 | `summary [TEXT...]` | Sets the next release's summary, in `unreleased/summary.md`. With no text, prints it. |
 | `next` | Prints the version the unreleased changes imply. |
 | `check BASE` | For CI on a pull request: a change to a `code` path must add a file to `unreleased/`. A release must be exactly the bump its changes require, published, and signed by a key `release.json` trusts (`key`, or one of `keys`) when it names any. The release it checks is the release record the corpus lock names, never another record of the same version that the branch adds. |
@@ -723,8 +723,11 @@ any of the following is recorded as `changed` or `removed`:
     several packages and no `--package` is given, it prints one line per
     package: `NAME VERSION`, or `NAME: ` followed by why there is nothing
     to release.
-  - `pubrel propose --json` prints the suggested notes and the questions, and
-    `pubrel ready --json` the packages with a release due, as JSON.
+  - `pubrel ready --json` prints its report, whether or not the release may be
+    cut. Its keys are under [Ready to release](#ready-to-release).
+  - `pubrel propose --json` prints, for each package, the notes it can
+    calculate, those already written and the questions, and the packages it
+    can't calculate.
 
   All other output is for people.
 - **Files it reads and writes:** `release.json`, each package's
