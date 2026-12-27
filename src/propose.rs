@@ -180,8 +180,8 @@ pub struct Other {
     pub path: String,
     /// What moved in it, where that is known: the keys of a manifest.
     pub what: String,
-    /// Whether nothing in it can reach a user: a test, a workflow, or a
-    /// comment in a manifest.
+    /// Whether nothing in it can change what a user runs: a test, a workflow,
+    /// a page to read, or a comment in a manifest.
     pub quiet: bool,
 }
 
@@ -273,7 +273,8 @@ pub struct Question {
     /// What is asked.
     pub ask: String,
     /// A note that may answer it, never written for the author. None for one
-    /// that waits for another crate's questions.
+    /// that waits for another crate's questions, and for `code`: what other
+    /// code does now is seldom nothing, and nothing here hints at it.
     pub suggest: Option<Change>,
     /// Whether every package asked it is asked about the same thing, which
     /// lies outside them, and not about its own code, files or exports.
@@ -349,7 +350,7 @@ fn settle_with(waiting: &[Waiting], out: &mut Proposal) {
     }));
 }
 
-/// The note for a change to files that reach no user.
+/// The note for a change to files that change nothing a user runs.
 fn quiet(package: &Package, out: &mut Proposal) {
     if package.others.is_empty() {
         return;
@@ -777,7 +778,7 @@ fn code(base: &Moved, out: &mut Proposal) {
     out.questions.push(Question {
         name: "code".to_owned(),
         ask,
-        suggest: Some(change("internal", "The rest of the code does what it did")),
+        suggest: None,
         shared: false,
         tested: Vec::new(),
     });
@@ -1169,6 +1170,23 @@ pub fn quiet_path(path: &Path) -> bool {
     path.extension().is_some_and(|e| e == "feature")
 }
 
+/// Whether a file of a crate, by its path in it, is a page to read and no part
+/// of the program: a Markdown file beside the manifest that no line of the
+/// crate's `sources` names, but for a comment or the one that makes it its docs.
+#[must_use]
+pub fn only_read<'a>(path: &Path, sources: impl IntoIterator<Item = &'a str>) -> bool {
+    let Some(name) = path.to_str().filter(|p| !p.contains(['/', '\\'])) else {
+        return false;
+    };
+    let names = |line: &str| {
+        let line = line.trim_start();
+        let docs = line.starts_with("#![doc = include_str!(") && line.ends_with(")]");
+        line.contains(name) && !line.starts_with("//") && !docs
+    };
+    path.extension().is_some_and(|e| e == "md")
+        && !sources.into_iter().flat_map(str::lines).any(names)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -1256,6 +1274,39 @@ mod tests {
             ("data.json", false),
         ] {
             assert_eq!(quiet_path(Path::new(path)), quiet, "{path}");
+        }
+    }
+
+    // covers: propose::only_read
+    #[test]
+    fn a_page_the_code_takes_in_is_part_of_the_program() {
+        for (path, source, read) in [
+            ("README.md", "", true),
+            (
+                "README.md",
+                "#![doc = include_str!(\"../README.md\")]",
+                true,
+            ),
+            ("README.md", "  // as README.md says", true),
+            (
+                "USAGE.md",
+                "const HELP: &str = include_str!(\"../USAGE.md\");",
+                false,
+            ),
+            (
+                "USAGE.md",
+                "#![doc = include_str!(\"../USAGE.md\")] const A: &str = \"USAGE.md\";",
+                false,
+            ),
+            ("docs/USAGE.md", "", false),
+            ("LICENSE", "", false),
+            ("names.txt", "", false),
+        ] {
+            assert_eq!(
+                only_read(Path::new(path), [source]),
+                read,
+                "{path}: {source}"
+            );
         }
     }
 

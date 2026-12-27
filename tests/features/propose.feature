@@ -167,7 +167,8 @@ Feature: The changes of a branch are calculated from what it moved
       And I run "pubrel propose origin/main"
       Then it succeeds
       And it prints "asks code: its own code moved, and no rule describes what it does otherwise"
-      And it prints "for example: pubrel add --answers code internal 'The rest of the code does what it did'"
+      And it prints "answer with: pubrel add --answers code CATEGORY 'WHAT IT DOES NOW'"
+      And it prints "the category is internal only if it does all that it did, and no more"
 
     Scenario: A rule that moved with the code is asked about, by its sentence
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
@@ -281,7 +282,7 @@ Feature: The changes of a branch are calculated from what it moved
       And it prints "not settled, since release.json doesn't set `semver-checks` for it"
 
   @rule:pubrel.propose.quiet
-  Rule: A change is calculated as internal only when nothing it touches reaches a user
+  Rule: A change is calculated as internal only when nothing it touches changes what a user runs
 
     Scenario: Only tests changed
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
@@ -321,6 +322,24 @@ Feature: The changes of a branch are calculated from what it moved
         | file                      | said                                                           |
         | examples/default.json     | calculated internal: Changes no code: `examples/default.json`  |
         | src/examples/default.json | asks file:src/examples/default.json:                           |
+
+    Scenario Outline: <what>
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And release.json counts "GUIDE.md" as code
+      And "src/lib.rs" on main begins with "<code>"
+      And "<before>" on main begins with "A page."
+      And pubdep says nothing moved
+      When a branch changes "GUIDE.md"
+      And I run "pubrel propose origin/main"
+      Then it succeeds
+      And it prints "<said first> <said>"
+
+      Examples:
+        | what                            | before   | code                                          | said first          | said                             |
+        | A page that reads otherwise     | GUIDE.md | // GUIDE.md says how                           | calculated internal: | Changes no code: `GUIDE.md`     |
+        | A page that is the crate's docs | GUIDE.md | #![doc = include_str!("../GUIDE.md")]         | calculated internal: | Changes no code: `GUIDE.md`     |
+        | A page the program prints       | GUIDE.md | const G: &str = include_str!("../GUIDE.md");  | asks                | file:GUIDE.md: GUIDE.md changed |
+        | A page that came                | OTHER.md | // GUIDE.md says how                           | asks                | file:GUIDE.md: GUIDE.md changed |
 
     Scenario Outline: The workspace's manifest is read by its keys, whatever the crate's include says
       Given a workspace of crates whose "demo" and "demo-algo" are released at version "0.1.0"
@@ -486,7 +505,8 @@ Feature: The changes of a branch are calculated from what it moved
         """
         demo-algo:
           asks code: its own code moved, and no rule describes what it does otherwise
-            for example: pubrel add --package demo-algo --answers code internal 'The rest of the code does what it did'
+            answer with: pubrel add --package demo-algo --answers code CATEGORY 'WHAT IT DOES NOW'
+            the category is internal only if it does all that it did, and no more
         demo, demo-far:
           asks below:demo-algo: demo-algo moved, and a question about it is open: answer that one first, as this one may close with it
         """

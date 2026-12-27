@@ -28,6 +28,7 @@ fuzz_target!(|input: Input| {
     let _ = propose::outside(input.before, input.now, &[].into());
     let _ = propose::left_out(input.now, Path::new(input.path));
     let _ = propose::spec(input.now);
+    let _ = propose::only_read(Path::new(input.path), [input.before]);
 
     let line = |text: String| format!("pub fn demo::{text}");
     let moved = Moved {

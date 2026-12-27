@@ -680,6 +680,14 @@ def replaced_on_main(pkg, path: str, old: str, new: str):
     pkg.git("push", "-q", "origin", "main")
 
 
+@given(parsers.parse('"{path}" on main begins with "{text}"'))
+def begins_on_main(pkg, path: str, text: str):
+    target = pkg.root / path
+    target.write_text(f"{text}\n{target.read_text() if target.exists() else ''}")
+    pkg.commit(f"change {path}")
+    pkg.git("push", "-q", "origin", "main")
+
+
 @when("a branch starts")
 def branch_starts(pkg):
     pkg.git("checkout", "-q", "-b", "feature")
