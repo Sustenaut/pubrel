@@ -37,7 +37,7 @@ Feature: The changes of a branch are calculated from what it moved
       And I run "pubrel propose origin/main"
       Then it succeeds
       And it prints "calculated removed: Removes `Reach`"
-      And it prints no line matching "Debug"
+      And it does not print "Debug"
 
     Scenario: A name with another signature is changed, not added
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
@@ -50,7 +50,7 @@ Feature: The changes of a branch are calculated from what it moved
       And I run "pubrel propose origin/main"
       Then it succeeds
       And it prints "calculated changed: `reach` was `pub fn demo::reach()` and is `pub fn demo::reach(u8)`"
-      And it prints no line matching "Adds"
+      And it does not print "Adds"
 
     Scenario: A new variant that breaks its users is changed, not added
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
@@ -63,7 +63,7 @@ Feature: The changes of a branch are calculated from what it moved
       And I run "pubrel propose origin/main"
       Then it succeeds
       And it prints "calculated changed: `Refusal` has a new item, `pub demo::Refusal::Late`"
-      And it prints no line matching "Adds"
+      And it does not print "Adds"
 
     Scenario: A name that no release had is not removed
       Given a cargo crate released and tagged at "0.1.0", whose API is checked
@@ -74,7 +74,7 @@ Feature: The changes of a branch are calculated from what it moved
       When a branch changes "src/lib.rs"
       And I run "pubrel propose origin/main"
       Then it succeeds
-      And it prints no line matching "Removes"
+      And it does not print "Removes"
       And it prints "asks code:"
 
     Scenario: A change waiting for release that names what went is asked about
@@ -149,7 +149,7 @@ Feature: The changes of a branch are calculated from what it moved
       When a branch changes "src/lib.rs"
       And I run "pubrel propose origin/main"
       Then it succeeds
-      And it prints no line matching "calculated"
+      And it does not print "calculated"
       And it prints "asks names:added: Adds `reach`: not settled, since demo's public API changed more than its recorded changes allow"
 
     Scenario: A library whose API is not checked
@@ -161,7 +161,7 @@ Feature: The changes of a branch are calculated from what it moved
       When a branch changes "src/lib.rs"
       And I run "pubrel propose origin/main"
       Then it succeeds
-      And it prints no line matching "calculated"
+      And it does not print "calculated"
       And it prints "not settled, since release.json doesn't set `semver-checks` for it"
 
   @rule:pubrel.propose.quiet
@@ -200,7 +200,7 @@ Feature: The changes of a branch are calculated from what it moved
       When a branch changes "src/reach.feature"
       And I run "pubrel propose origin/main"
       Then it succeeds
-      And it prints no line matching "calculated"
+      And it does not print "calculated"
       And it prints "asks rule:demo.reach: a rule changed, and no code moved: A reach is never negative"
 
   @rule:pubrel.propose.below
