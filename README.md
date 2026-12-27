@@ -756,7 +756,7 @@ and the CI workflow. `make sync-check` fails if the managed copies drift.
 
 Part of what `pubrel check` reads from a pull request is fuzzed (`fuzz/`):
 `release.json`, the unreleased changes, the corpus lock, and the manifests with
-the version arithmetic. On a release pull request, `check` also reads the
+the version arithmetic. So is what `propose` reads of a branch. On a release pull request, `check` also reads the
 package publet's objects from `corpus/objects/` and verifies their
 signatures. That code is covered by the Gherkin suite and unit tests, and
 is not fuzzed. `make fuzz-smoke` replays every input that once

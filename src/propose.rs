@@ -1055,6 +1055,7 @@ pub fn quiet_path(path: &Path) -> bool {
 mod tests {
     use super::*;
 
+    // covers: propose::item, propose::path, propose::past_generics
     #[test]
     fn an_item_is_named_without_its_crate() {
         for (line, wanted) in [
@@ -1080,6 +1081,7 @@ mod tests {
         }
     }
 
+    // covers: propose::manifest_keys
     #[test]
     fn a_manifest_differs_by_its_keys_and_not_by_its_layout() {
         let old = "# a\n[package]\nname = \"d\"\ninclude = [\"/src\", \"/x\"]\n[features]\nf = []\n[dependencies]\ns = \"1\"\n";
@@ -1102,6 +1104,7 @@ mod tests {
         );
     }
 
+    // covers: propose::inherited
     #[test]
     fn a_crate_takes_only_the_keys_it_names_from_its_workspace() {
         let keys = [
@@ -1122,6 +1125,7 @@ mod tests {
         );
     }
 
+    // covers: propose::quiet_path
     #[test]
     fn a_file_under_src_is_never_quiet() {
         for (path, quiet) in [
@@ -1136,6 +1140,7 @@ mod tests {
         }
     }
 
+    // covers: propose::left_out
     #[test]
     fn a_file_is_left_out_only_where_every_pattern_is_plain() {
         let include = |list: &str| format!("[package]\nname = \"d\"\n{list}\n");
@@ -1148,6 +1153,7 @@ mod tests {
         assert!(!left_out(&include(""), Path::new("TESTING.md")));
     }
 
+    // covers: propose::outside
     #[test]
     fn only_what_a_crate_is_built_with_counts_as_moved_below_it() {
         let lock = |serde: &str, other: &str| {
@@ -1167,6 +1173,7 @@ mod tests {
         );
     }
 
+    // covers: propose::asked
     #[test]
     fn a_library_asks_for_another_version_by_its_own_manifest_or_the_workspaces() {
         let own = |tokio: &str| {

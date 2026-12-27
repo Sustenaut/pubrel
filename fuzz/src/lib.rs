@@ -8,6 +8,8 @@
 
 #[path = "../../src/manifest.rs"]
 pub mod manifest;
+#[path = "../../src/propose.rs"]
+pub mod propose;
 #[path = "../../src/published.rs"]
 pub mod published;
 #[path = "../../src/ready.rs"]
