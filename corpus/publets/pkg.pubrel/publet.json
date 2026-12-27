@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.11.1 is released as v0.11.1 from commit c5a92992aa09d3cf6f7472a4f07f6605bf66a2e4.",
+      "content": "pubrel 0.11.2 is released as v0.11.2 from commit 0fdba6b851bdce5a6296fd604513c9201a182986.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.11.1",
+            "0.11.2",
             "pubrel --version",
-            "pubrel 0.11.1",
-            "v0.11.1",
-            "c5a92992aa09d3cf6f7472a4f07f6605bf66a2e4"
+            "pubrel 0.11.2",
+            "v0.11.2",
+            "0fdba6b851bdce5a6296fd604513c9201a182986"
           ]
         ]
       },
-      "scope": "the published release v0.11.1 of pubrel",
+      "scope": "the published release v0.11.2 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "c5a92992aa09d3cf6f7472a4f07f6605bf66a2e4"
+          "revision": "0fdba6b851bdce5a6296fd604513c9201a182986"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.11.1 was released on 2026-12-27 from commit c5a92992aa09d3cf6f7472a4f07f6605bf66a2e4 with these changes.",
+      "content": "pubrel 0.11.2 was released on 2026-12-27 from commit 0fdba6b851bdce5a6296fd604513c9201a182986 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,41 +57,33 @@
         ],
         "rows": [
           [
-            "internal",
-            "Update other crates the supply-chain audits cover"
-          ],
-          [
-            "internal",
-            "Name the rules pubrel keeps on releases and keys, and have CI check that each one's tests run the code it is about"
-          ],
-          [
-            "internal",
-            "Update other crates the supply-chain audits cover"
-          ],
-          [
-            "internal",
-            "Update other crates the supply-chain audits cover"
+            "added",
+            "`pubrel add --package NAME,NAME` records a change for each package named, and `pubrel propose` prints a question about what lies below several packages once, under all their names"
           ],
           [
             "added",
-            "`pubrel propose BASE` works out the changes to record from what a branch moved, as pubdep reads it, and asks about what the code can't say. `--write` records the ones it is sure of, and `pubrel add --answers NAME` answers a question. It needs pubdep 0.2.1 or later"
+            "`pubrel propose --links` has the note suggested for a rule name the scenarios that ran on a server's answers (\"Partly proved, for these answers: ...\"), and says under the question which answers and faults those were"
+          ],
+          [
+            "internal",
+            "Three older unit tests say what they cover, and the README says that only output a program reads is an interface"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.1 of pubrel",
+      "scope": "the published release v0.11.2 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "c5a92992aa09d3cf6f7472a4f07f6605bf66a2e4"
+          "revision": "0fdba6b851bdce5a6296fd604513c9201a182986"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.11.1 passed these security checks before release on 2026-12-27.",
+      "content": "pubrel 0.11.2 passed these security checks before release on 2026-12-27.",
       "data": {
         "columns": [
           {
@@ -137,7 +129,7 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.77.0",
-            "audit/pubrel-0.11.1.md: pubrel 0.11.1 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.77.0) against the current standard (45390b67d5e4); 0 findings block a release"
+            "audit/pubrel-0.11.2.md: pubrel 0.11.2 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.77.0) against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
@@ -165,39 +157,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/pubrel/actions/runs/52078214164"
+            "https://github.com/Sustenaut/pubrel/actions/runs/52090033017"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "d82493c85e229ed0bce302988508cd9db367ec79012aa23b5b5d6940ca786205"
+            "dbcf8e90cf368558e1363016bc0f757e930283fb87db92cc6f8f751c3ff4b9de"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "c5a92992aa09d3cf6f7472a4f07f6605bf66a2e4"
+            "0fdba6b851bdce5a6296fd604513c9201a182986"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "c5a92992aa09d3cf6f7472a4f07f6605bf66a2e4"
+            "0fdba6b851bdce5a6296fd604513c9201a182986"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.1 of pubrel",
+      "scope": "the published release v0.11.2 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "c5a92992aa09d3cf6f7472a4f07f6605bf66a2e4"
+          "revision": "0fdba6b851bdce5a6296fd604513c9201a182986"
         }
       ]
     }
