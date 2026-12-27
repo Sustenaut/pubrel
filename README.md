@@ -65,6 +65,8 @@ deletes it. Reading it will be dropped in a later release.
 |---|---|
 | `init` | Writes `release.json`. |
 | `add CATEGORY CHANGE...` | Records a change under one of `changed`, `removed`, `added`, `fixed`, `security`, `internal`, in a new file in `unreleased/`. |
+| `add --answers NAME[,NAME] CATEGORY CHANGE...` | The same, answering questions that `propose` asks, by name. |
+| `propose BASE [--write] [--json]` | Works out the changes to record from what the branch moved, and asks about what the code can't say. `--write` records the ones it is sure of. See [Calculated changes](#calculated-changes). |
 | `summary [TEXT...]` | Sets the next release's summary, in `unreleased/summary.md`. With no text, prints it. |
 | `next` | Prints the version the unreleased changes imply. |
 | `check BASE` | For CI on a pull request: a change to a `code` path must add a file to `unreleased/`. A release must be exactly the bump its changes require, published, and signed by a key `release.json` trusts (`key`, or one of `keys`) when it names any. The release it checks is the release record the corpus lock names, never another record of the same version that the branch adds. |
@@ -82,7 +84,7 @@ deletes it. Reading it will be dropped in a later release.
 | `--help` | Prints the usage. |
 
 When `release.json` lists several packages, `--package NAME` (or
-`--package=NAME`) names the one that `add`, `summary` and `prepare` act on,
+`--package=NAME`) names the one that `add`, `propose`, `summary` and `prepare` act on,
 and `prepare --all` releases every one that has changes. `next` without it
 reports every package. `pubrel --help` (or `-h`, or
 `help`) prints the usage to stdout. An unknown command prints it to
@@ -532,6 +534,55 @@ pull request. A crate never released has nothing to compare against, and
 The baseline is a git tag, so CI needs the tags (`fetch-depth: 0`, as the
 shared workflow checks out) and the tool: pass `semver-checks-version`.
 
+## Calculated changes
+
+`pubrel propose BASE` works out what to record for a branch, for each
+`cargo-package` in `release.json`. [pubdep](https://github.com/Sustenaut/pubdep)
+0.2.1 or later says what moved in each crate, and has to be installed, in
+`.venv` or on the `PATH`. pubrel calls no pubdep in any other command.
+
+```console
+$ pubrel propose origin/main
+demo:
+  calculated added: Adds `reach`
+  asks code: its other code may have moved too, and nothing above says so
+    for example: pubrel add --answers code internal 'The rest of the code does what it did'
+```
+
+A calculated change never claims less than what happened, and never more.
+Where the code can't say which, it is a question, with a suggestion that
+is never recorded by itself:
+
+| What moved | Calculated | Asked |
+|---|---|---|
+| a public name came, went, or has another signature | `added`, `removed` or `changed` | `code`, about the code beside it |
+| other code | | `code` |
+| a rule of the crate, or its SPEC | | `rule:ID`, `spec` |
+| only tests, workflows, files the crate is published without, or a manifest's comments | `internal` | |
+| another file, or another key of the crate's manifest, or of the workspace's where the crate takes it | | `file:PATH` |
+| a crate below a program, only by `fixed` or `security` changes | the same changes | |
+| a crate below a program, in another way | | `below:NAME` |
+| a crate below a library, by a break | | `below:NAME` |
+| a dependency from outside the workspace: the version in a program's `Cargo.lock`, or the one a library asks for | | `below:dependencies` |
+
+- **What it is compared with.** What moved is measured from where the branch
+  left `BASE`. What to call it is measured against the crate's last release:
+  a type that came and went between two releases is no removal. A change
+  still waiting for release that this branch makes untrue is asked about,
+  as `note:FILE`.
+- **A library** settles its names only when it sets `semver-checks` and
+  `cargo-semver-checks` finds no more than they say, as pubdep doesn't see
+  every break. See [API checks](#api-checks).
+- **Answering.** A question is open until a change this branch records names
+  it: `pubrel add --answers code,rule:demo.reach fixed "..."`. `internal` is
+  an answer too.
+- **`--write`** records the calculated changes, and notes in each file what it
+  was calculated from. Run again, it replaces or deletes only those of this
+  branch that nobody has edited.
+
+`propose` only reports: open questions don't fail it, and `check` doesn't
+read them.
+
 ## CI
 
 Every package calls the same workflow:
@@ -705,7 +756,7 @@ and the CI workflow. `make sync-check` fails if the managed copies drift.
 
 Part of what `pubrel check` reads from a pull request is fuzzed (`fuzz/`):
 `release.json`, the unreleased changes, the corpus lock, and the manifests with
-the version arithmetic. On a release pull request, `check` also reads the
+the version arithmetic. So is what `propose` reads of a branch. On a release pull request, `check` also reads the
 package publet's objects from `corpus/objects/` and verifies their
 signatures. That code is covered by the Gherkin suite and unit tests, and
 is not fuzzed. `make fuzz-smoke` replays every input that once

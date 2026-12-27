@@ -54,3 +54,10 @@ path = "fuzz_targets/manifest.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "propose"
+path = "fuzz_targets/propose.rs"
+test = false
+doc = false
+bench = false

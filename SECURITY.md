@@ -102,7 +102,8 @@ runs:**
   emulation, and a build on the minimum Rust version;
 - fuzzing of part of what `check` reads from a pull request:
   `release.json`, the unreleased changes, the corpus lock and the manifests,
-  with the version arithmetic (`fuzz/`). Every input that once found a bug
+  with the version arithmetic, and of what `propose` reads of a branch
+  (`fuzz/`). Every input that once found a bug
   is replayed first (`fuzz/regressions/`). The package publet's objects,
   which `check` reads and verifies on a release pull request, are covered
   by the Gherkin suite and unit tests, and not fuzzed.

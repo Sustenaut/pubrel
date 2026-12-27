@@ -16,6 +16,8 @@ mod api;
 mod jsdelivr;
 mod manifest;
 mod order;
+mod proposal;
+mod propose;
 mod published;
 mod ready;
 mod record;
@@ -29,7 +31,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use manifest::Kind;
-use record::{Change, Config};
+use record::{Change, Config, Origin};
 use version::Version;
 
 const USAGE: &str = "\
@@ -39,6 +41,13 @@ usage: pubrel <command> [--package NAME]
   add CATEGORY CHANGE...  record a change, in a file of its own: changed,
                           removed, added, fixed, security, or internal
                           (no bump)
+  add --answers NAME[,NAME] CATEGORY CHANGE...
+                          the same, answering questions `propose` asks
+  propose BASE [--write] [--json]
+                          the changes that can be calculated from what this
+                          branch moved, and a question for each that can't.
+                          --write records the calculated ones. Cargo
+                          packages only; needs pubdep
   summary [TEXT...]       set the next release's summary, a paragraph shown
                           above its changes; with no text, print it
   next                    the version the unreleased changes imply
@@ -95,7 +104,22 @@ fn main() -> ExitCode {
             Ok(())
         }
         Some("init") => init(),
-        Some("add") => add(&args[1..], package),
+        Some("add") => {
+            let answers = take_value(&mut args, "--answers");
+            add(&args[1..], package, answers.as_deref())
+        }
+        Some("propose") => {
+            let mut flag = |name: &str| {
+                let before = args.len();
+                args.retain(|a| a != name);
+                args.len() < before
+            };
+            let (write, json) = (flag("--write"), flag("--json"));
+            args.get(1).map_or_else(
+                || Err("usage: pubrel propose BASE [--write] [--json]".to_owned()),
+                |base| proposal::command(base, package, write, json),
+            )
+        }
         Some("summary") => summary(&args[1..], package),
         Some("next") => next(package),
         Some("check") => args.get(1).map_or_else(
@@ -365,7 +389,7 @@ fn init() -> Result<(), String> {
     Ok(())
 }
 
-fn add(args: &[String], package: Option<&str>) -> Result<(), String> {
+fn add(args: &[String], package: Option<&str>, answers: Option<&str>) -> Result<(), String> {
     let (Some(category), text) = (args.first(), args.get(1..).unwrap_or_default().join(" ")) else {
         return Err("usage: pubrel add CATEGORY CHANGE...".to_owned());
     };
@@ -383,13 +407,28 @@ fn add(args: &[String], package: Option<&str>) -> Result<(), String> {
         category: category.clone(),
         change: text.trim().to_owned(),
     };
-    let stamp = run("date", &["-u", "+%Y%m%dT%H%M%SZ"], Path::new("."))?;
-    let dir = cfg.root.join(cfg.unreleased_rel());
-    let name = record::fragment_name(stamp.trim(), &row.change, |n| dir.join(n).exists());
-    record::write_change(&dir.join(&name), &row)?;
+    let origin = Origin {
+        answers: answers
+            .into_iter()
+            .flat_map(|names| names.split(','))
+            .map(|name| name.trim().to_owned())
+            .filter(|name| !name.is_empty())
+            .collect(),
+        calculated: None,
+    };
+    let name = record_change(&cfg, &row, &origin)?;
     println!("{}/{name} written", cfg.unreleased_rel());
     println!("{} change(s) unreleased", unreleased(&cfg)?.len());
     Ok(())
+}
+
+/// Write a change to a new file of the unreleased directory; the file's name.
+fn record_change(cfg: &Config, row: &Change, origin: &Origin) -> Result<String, String> {
+    let stamp = run("date", &["-u", "+%Y%m%dT%H%M%SZ"], Path::new("."))?;
+    let dir = cfg.root.join(cfg.unreleased_rel());
+    let name = record::fragment_name(stamp.trim(), &row.change, |n| dir.join(n).exists());
+    record::write_change(&dir.join(&name), row, origin)?;
+    Ok(name)
 }
 
 fn summary(args: &[String], package: Option<&str>) -> Result<(), String> {
@@ -537,23 +576,28 @@ fn same_release_json(root: &Path, base: &str) -> Result<(), String> {
     }
 }
 
+/// The files of `cfg`'s unreleased directory at a git ref.
+fn fragment_names_at(cfg: &Config, rev: &str) -> Result<Vec<String>, String> {
+    let dir = format!("{}/", cfg.unreleased_rel());
+    let listed = run(
+        "git",
+        &["ls-tree", "--name-only", rev, "--", &dir],
+        &cfg.root,
+    )?;
+    Ok(listed
+        .lines()
+        .filter_map(|p| Some(Path::new(p).file_name()?.to_str()?.to_owned()))
+        .collect())
+}
+
 /// How many changes this branch records that `base` does not: a file of
 /// the unreleased directory `base` lacks, or a row of the pubrel 0.5
 /// `unreleased.json` it lacks.
 fn recorded_since(cfg: &Config, base: &str) -> Result<usize, String> {
-    let dir = cfg.unreleased_rel();
-    let listed = run(
-        "git",
-        &["ls-tree", "--name-only", base, "--", &format!("{dir}/")],
-        &cfg.root,
-    )?;
-    let before: Vec<&str> = listed
-        .lines()
-        .filter_map(|p| Path::new(p).file_name()?.to_str())
-        .collect();
+    let before = fragment_names_at(cfg, base)?;
     let files = fragment_names(cfg)?
         .iter()
-        .filter(|n| !before.contains(&n.as_str()))
+        .filter(|n| !before.contains(n))
         .count();
     let rel = cfg.legacy_rel();
     let old = record::changes(at(cfg, base, &rel).as_deref())?;
