@@ -338,6 +338,7 @@ Feature: The changes of a branch are calculated from what it moved
         | what                            | before   | code                                          | said first          | said                             |
         | A page that reads otherwise     | GUIDE.md | // GUIDE.md says how                           | calculated internal: | Changes no code: `GUIDE.md`     |
         | A page that is the crate's docs | GUIDE.md | #![doc = include_str!("../GUIDE.md")]         | calculated internal: | Changes no code: `GUIDE.md`     |
+        | A page whose examples are tests | GUIDE.md | #[doc = include_str!("../GUIDE.md")]\nstruct P; | calculated internal: | Changes no code: `GUIDE.md` |
         | A page the program prints       | GUIDE.md | const G: &str = include_str!("../GUIDE.md");  | asks                | file:GUIDE.md: GUIDE.md changed |
         | A page that came                | OTHER.md | // GUIDE.md says how                           | asks                | file:GUIDE.md: GUIDE.md changed |
 

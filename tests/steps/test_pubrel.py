@@ -683,7 +683,8 @@ def replaced_on_main(pkg, path: str, old: str, new: str):
 @given(parsers.parse('"{path}" on main begins with "{text}"'))
 def begins_on_main(pkg, path: str, text: str):
     target = pkg.root / path
-    target.write_text(f"{text}\n{target.read_text() if target.exists() else ''}")
+    begins = text.replace("\\n", "\n")
+    target.write_text(f"{begins}\n{target.read_text() if target.exists() else ''}")
     pkg.commit(f"change {path}")
     pkg.git("push", "-q", "origin", "main")
 

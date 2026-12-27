@@ -1172,7 +1172,7 @@ pub fn quiet_path(path: &Path) -> bool {
 
 /// Whether a file of a crate, by its path in it, is a page to read and no part
 /// of the program: a Markdown file beside the manifest that no line of the
-/// crate's `sources` names, but for a comment or the one that makes it its docs.
+/// crate's `sources` names, but for a comment or one that makes it docs.
 #[must_use]
 pub fn only_read<'a>(path: &Path, sources: impl IntoIterator<Item = &'a str>) -> bool {
     let Some(name) = path.to_str().filter(|p| !p.contains(['/', '\\'])) else {
@@ -1180,7 +1180,10 @@ pub fn only_read<'a>(path: &Path, sources: impl IntoIterator<Item = &'a str>) ->
     };
     let names = |line: &str| {
         let line = line.trim_start();
-        let docs = line.starts_with("#![doc = include_str!(") && line.ends_with(")]");
+        let docs = ["#![doc = include_str!(", "#[doc = include_str!("]
+            .iter()
+            .any(|open| line.starts_with(open))
+            && line.ends_with(")]");
         line.contains(name) && !line.starts_with("//") && !docs
     };
     path.extension().is_some_and(|e| e == "md")
@@ -1285,6 +1288,11 @@ mod tests {
             (
                 "README.md",
                 "#![doc = include_str!(\"../README.md\")]",
+                true,
+            ),
+            (
+                "README.md",
+                "  #[doc = include_str!(\"../README.md\")]",
                 true,
             ),
             ("README.md", "  // as README.md says", true),
