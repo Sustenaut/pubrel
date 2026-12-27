@@ -50,6 +50,9 @@ pub struct Rule {
     pub says: String,
     /// `added`, `changed` or `gone`.
     pub moved: String,
+    /// The answers its scenarios ran on, in words: nothing when pubdep was not
+    /// asked, or named none, or when a proof holds the rule for every case.
+    pub answers: String,
 }
 
 /// Read what `pubdep classify --json` printed.
@@ -90,12 +93,65 @@ pub fn read(text: &str) -> Result<Vec<Moved>, String> {
                             id: text(rule, "rule")?,
                             says: text(rule, "says")?,
                             moved: text(rule, "moved")?,
+                            answers: answers(rule),
                         })
                     })
                     .collect::<Result<_, String>>()?,
             })
         })
         .collect()
+}
+
+/// The scenarios of a rule that ran on an answer kept of a server, or on a
+/// fault, each with which. One that names neither may have run on a fake
+/// service, so nothing is said of it, nor of a rule with none that does.
+fn answers(rule: &Value) -> String {
+    let word = |of: &Value, key: &str| of[key].as_str().unwrap_or_default().to_owned();
+    if word(rule, "known") != "shown" {
+        return String::new();
+    }
+    let mut said: Vec<String> = Vec::new();
+    for one in rule["answers"].as_array().into_iter().flatten() {
+        let mut parts = vec![word(one, "scenario")];
+        if let Some(replays) = one.get("replays") {
+            parts.push(if word(replays, "source") == "written" {
+                "written by hand".to_owned()
+            } else {
+                let at = word(replays, "at");
+                format!("recorded {}", at.split('T').next().unwrap_or_default())
+            });
+        }
+        let faults: Vec<String> = one["faults"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|fault| {
+                let effect = word(fault, "effect");
+                let effect = match effect.as_str() {
+                    "no-answer" => "no answer",
+                    slow if slow.starts_with("slow ") => "a slow answer",
+                    other => other,
+                };
+                let nth = word(fault, "nth");
+                let when = match nth.as_str() {
+                    "" => String::new(),
+                    "first" => " at first".to_owned(),
+                    after if after.starts_with("after ") => {
+                        after.replacen("after ", " after call ", 1)
+                    }
+                    call => format!(" on call {call}"),
+                };
+                format!("{effect} from {}{when}", word(fault, "on"))
+            })
+            .collect();
+        if !faults.is_empty() {
+            parts.push(format!("with {}", faults.join(" and ")));
+        }
+        if parts.len() > 1 {
+            said.push(parts.join(", "));
+        }
+    }
+    said.join("; ")
 }
 
 fn list<'a>(of: &'a Value, key: &str) -> Result<&'a Vec<Value>, String> {
@@ -555,6 +611,19 @@ fn names(package: &Package, base: &Moved, out: &mut Proposal) {
     }
 }
 
+/// A rule's sentence, and what it was shown with where that is not all there is:
+/// a server may answer otherwise than it did.
+fn promised(rule: &Rule) -> String {
+    if rule.answers.is_empty() || rule.moved == "gone" {
+        return rule.says.clone();
+    }
+    format!(
+        "{}. Partly proved, for these answers: {}",
+        rule.says.trim_end_matches('.'),
+        rule.answers
+    )
+}
+
 fn promises(base: &Moved, out: &mut Proposal) {
     let moved = base.code != "same";
     for rule in &base.rules {
@@ -569,7 +638,7 @@ fn promises(base: &Moved, out: &mut Proposal) {
         out.questions.push(Question {
             name: format!("rule:{}", rule.id),
             ask: format!("{says}: {}", rule.says),
-            suggest: Some(change(category, rule.says.clone())),
+            suggest: Some(change(category, promised(rule))),
             shared: false,
         });
     }

@@ -180,6 +180,44 @@ Feature: The changes of a branch are calculated from what it moved
       And it prints "asks rule:demo.reach: a new rule came with the code: A reach is never negative"
       And it prints "for example: pubrel add --answers rule:demo.reach added 'A reach is never negative'"
 
+  @rule:pubrel.propose.shown-with
+  Rule: With --links, a rule's suggested note says which answers it was shown with, and no more
+
+    Scenario: Recorded answers, answers written by hand, and faults
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"known": "shown", "answers": [
+          {"scenario": "The office gives a rate", "replays": {"cassette": "a.json", "source": "recorded", "at": "2026-12-02T10:00:00Z"}},
+          {"scenario": "The old office", "replays": {"cassette": "b.json", "source": "written"}},
+          {"scenario": "The office is down", "faults": [{"on": "tax-office", "effect": "no-answer"}]},
+          {"scenario": "The office is busy", "replays": {"cassette": "a.json", "source": "recorded", "at": "2026-12-02T10:00:00Z"},
+           "faults": [{"on": "tax-office", "effect": "status 503", "nth": "first"}, {"on": "gh", "effect": "exit 1", "nth": "2"},
+                      {"on": "gh", "effect": "slow 86400", "nth": "after 3"}]}]}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "asks rule:demo.rate: a new rule came with the code: A rate is used as the office gives it"
+      And it prints "added 'A rate is used as the office gives it. Partly proved, for these answers: The office gives a rate, recorded 2026-12-02; The old office, written by hand; The office is down, with no answer from tax-office; The office is busy, recorded 2026-12-02, with status 503 from tax-office at first and exit 1 from gh on call 2 and a slow answer from gh after call 3'"
+
+    Scenario Outline: Nothing is said of <what>
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"moved": "<moved>", "known": "<known>", "answers": <answers>}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "<category> 'A rate is used as the office gives it'"
+
+      Examples:
+        | what                                 | moved | known  | category | answers                                                                       |
+        | a rule whose scenarios name none     | added | shown  | added    | []                                                                            |
+        | a rule that a proof holds everywhere | added | proved | added    | [{"scenario": "Down", "faults": [{"on": "tax-office", "effect": "no-answer"}]}] |
+        | a rule that went                     | gone  | shown  | changed  | [{"scenario": "Down", "faults": [{"on": "tax-office", "effect": "no-answer"}]}] |
+
   @rule:pubrel.propose.api-checked
   Rule: A library's names are settled only when its public API was checked at the level they claim
 

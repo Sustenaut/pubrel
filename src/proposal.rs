@@ -13,6 +13,16 @@ use crate::propose::{self, Lower, Moved, Note, Other, Package, Proposal, Questio
 use crate::record::{self, Calculated, Change, Config, Origin};
 use crate::{api, at, fragment_names, fragment_names_at, lock_text, packages, record_change, run};
 
+/// How `propose` was asked.
+pub struct Flags {
+    /// Record the calculated notes.
+    pub write: bool,
+    /// Print JSON.
+    pub json: bool,
+    /// Name the answers a rule was shown with, from a traced run's links.
+    pub links: bool,
+}
+
 /// What the branch changed, the same for every package.
 struct Branch {
     /// The commit HEAD left the base at.
@@ -38,7 +48,7 @@ struct Done<'a> {
 
 /// `pubrel propose BASE`: the packages this branch moves something in, or
 /// the one named, each with its calculated notes and its questions.
-pub fn command(base: &str, package: Option<&str>, write: bool, json: bool) -> Result<(), String> {
+pub fn command(base: &str, package: Option<&str>, show: &Flags) -> Result<(), String> {
     let all = packages()?;
     if let Some(name) = package
         && !all.iter().any(|cfg| cfg.name == name)
@@ -51,7 +61,7 @@ pub fn command(base: &str, package: Option<&str>, write: bool, json: bool) -> Re
     let mut done: Vec<Done> = Vec::new();
     let changed = changed(root, base)?;
     if !known.is_empty() {
-        let branch = Branch::read(root, changed.clone())?;
+        let branch = Branch::read(root, changed.clone(), show.links)?;
         // Lower crates first: what they come to is part of what's above them.
         for cfg in order::by_dependency(&known, &all, &branch.members)? {
             let found = branch.package(cfg, &done)?;
@@ -68,15 +78,15 @@ pub fn command(base: &str, package: Option<&str>, write: bool, json: bool) -> Re
         .filter(|cfg| wanted(cfg) && changed.1.iter().any(|p| cfg.owns(p)))
         .map(|cfg| cfg.name.as_str())
         .collect();
-    if write {
+    if show.write {
         for one in &done {
             settle(one)?;
         }
     }
-    if json {
+    if show.json {
         println!("{:#}", as_json(&done, &unknown));
     } else {
-        print(&done, &unknown, write, all.len() > 1);
+        print(&done, &unknown, show.write, all.len() > 1);
     }
     Ok(())
 }
@@ -93,19 +103,28 @@ fn changed(root: &Path, base: &str) -> Result<(String, Vec<String>), String> {
     Ok((base, paths.into_iter().map(str::to_owned).collect()))
 }
 
-/// What `pubdep classify` says moved since a commit or a tag.
-fn classify(root: &Path, since: &str) -> Result<Vec<Moved>, String> {
+/// What `pubdep classify` says moved since a commit or a tag, and with `links`,
+/// which answers the scenarios of each rule that moved ran on.
+fn classify(root: &Path, since: &str, links: bool) -> Result<Vec<Moved>, String> {
     let own = root.join(".venv/bin/pubdep");
     let pubdep = if own.exists() {
         own.to_string_lossy().into_owned()
     } else {
         "pubdep".to_owned()
     };
-    propose::read(&run(&pubdep, &["classify", since, "--json"], root)?)
+    let mut args = vec!["classify", since, "--json"];
+    if links {
+        args.push("--links");
+    }
+    propose::read(&run(&pubdep, &args, root)?)
 }
 
 impl Branch {
-    fn read(root: &Path, (base, changed): (String, Vec<String>)) -> Result<Self, String> {
+    fn read(
+        root: &Path,
+        (base, changed): (String, Vec<String>),
+        links: bool,
+    ) -> Result<Self, String> {
         let metadata = run(
             "cargo",
             &[
@@ -130,7 +149,7 @@ impl Branch {
             .flatten();
         Ok(Self {
             members: order::members(&metadata)?,
-            moved: classify(root, &base)?,
+            moved: classify(root, &base, links)?,
             base,
             changed,
             locks,
@@ -192,7 +211,7 @@ impl Branch {
         self.since
             .borrow_mut()
             .entry(tag.clone())
-            .or_insert_with(|| classify(&cfg.root, &tag))
+            .or_insert_with(|| classify(&cfg.root, &tag, false))
             .clone()
     }
 
