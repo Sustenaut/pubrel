@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.11.2 is released as v0.11.2 from commit 0fdba6b851bdce5a6296fd604513c9201a182986.",
+      "content": "pubrel 0.11.3 is released as v0.11.3 from commit 3a0d29a894651bae1ba85e231a8db58a2c18c785.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.11.2",
+            "0.11.3",
             "pubrel --version",
-            "pubrel 0.11.2",
-            "v0.11.2",
-            "0fdba6b851bdce5a6296fd604513c9201a182986"
+            "pubrel 0.11.3",
+            "v0.11.3",
+            "3a0d29a894651bae1ba85e231a8db58a2c18c785"
           ]
         ]
       },
-      "scope": "the published release v0.11.2 of pubrel",
+      "scope": "the published release v0.11.3 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "0fdba6b851bdce5a6296fd604513c9201a182986"
+          "revision": "3a0d29a894651bae1ba85e231a8db58a2c18c785"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.11.2 was released on 2026-12-27 from commit 0fdba6b851bdce5a6296fd604513c9201a182986 with these changes.",
+      "content": "pubrel 0.11.3 was released on 2026-12-28 from commit 3a0d29a894651bae1ba85e231a8db58a2c18c785 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,33 +57,29 @@
         ],
         "rows": [
           [
-            "added",
-            "`pubrel add --package NAME,NAME` records a change for each package named, and `pubrel propose` prints a question about what lies below several packages once, under all their names"
+            "fixed",
+            "`pubrel propose` no longer suggests `internal` for a package whose own code moved, as its answer is nearly always more, and settles a change to a page beside the manifest that the code does not include"
           ],
           [
             "added",
-            "`pubrel propose --links` has the note suggested for a rule name the scenarios that ran on a server's answers (\"Partly proved, for these answers: ...\"), and says under the question which answers and faults those were"
-          ],
-          [
-            "internal",
-            "Three older unit tests say what they cover, and the README says that only output a program reads is an interface"
+            "`pubrel propose` names in a rule's note the Lean theorem or the Quint property that holds it in a model, with what the rule assumes, asks about one that states something else than it did, and settles a change to comments alone as `internal` (with pubdep 0.3.0)"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.2 of pubrel",
+      "scope": "the published release v0.11.3 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "0fdba6b851bdce5a6296fd604513c9201a182986"
+          "revision": "3a0d29a894651bae1ba85e231a8db58a2c18c785"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.11.2 passed these security checks before release on 2026-12-27.",
+      "content": "pubrel 0.11.3 passed these security checks before release on 2026-12-28.",
       "data": {
         "columns": [
           {
@@ -129,14 +125,14 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.77.0",
-            "audit/pubrel-0.11.2.md: pubrel 0.11.2 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.77.0) against the current standard (45390b67d5e4); 0 findings block a release"
+            "audit/pubrel-0.11.3.md: pubrel 0.11.3 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.77.0) against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "3efcfee55d810116c8a14adfd04077b56cf006b0 (2026-12-27)"
+            "9cf119a0fb78a6366f6b65fe71e6a8bdee3d52e8 (2026-12-28)"
           ],
           [
             "fact",
@@ -157,44 +153,44 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/pubrel/actions/runs/52090033017"
+            "https://github.com/Sustenaut/pubrel/actions/runs/52297282533"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "dbcf8e90cf368558e1363016bc0f757e930283fb87db92cc6f8f751c3ff4b9de"
+            "56fcf2080ce3470e8e9098551478e1e0d9168506c3b97555da153228f387b3c1"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "0fdba6b851bdce5a6296fd604513c9201a182986"
+            "3a0d29a894651bae1ba85e231a8db58a2c18c785"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "0fdba6b851bdce5a6296fd604513c9201a182986"
+            "3a0d29a894651bae1ba85e231a8db58a2c18c785"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.2 of pubrel",
+      "scope": "the published release v0.11.3 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "0fdba6b851bdce5a6296fd604513c9201a182986"
+          "revision": "3a0d29a894651bae1ba85e231a8db58a2c18c785"
         }
       ]
     }
   },
-  "created": "2026-12-27T00:00:00Z",
+  "created": "2026-12-28T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
