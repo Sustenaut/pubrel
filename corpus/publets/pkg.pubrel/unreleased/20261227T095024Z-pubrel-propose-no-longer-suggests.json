@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "`pubrel propose` no longer suggests `internal` for a package whose own code moved, as its answer is nearly always more, and settles a change to a page beside the manifest that the code does not include"
-}
