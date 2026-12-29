@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrel propose` names the theorem or the model's property that a changed rule lost (needs pubdep 0.3.1)"
-}
