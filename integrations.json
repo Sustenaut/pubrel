@@ -11,6 +11,7 @@
     {
       "plugin": "crates-io.publish",
       "paths": [
+        ".github/workflows/crates.yml",
         ".github/workflows/release.yml",
         "src/main.rs"
       ],
@@ -19,7 +20,8 @@
     {
       "plugin": "github.actions-oidc",
       "paths": [
-        ".github/workflows/ci.yml"
+        ".github/workflows/ci.yml",
+        ".github/workflows/crates.yml"
       ],
       "mode": "required"
     },
@@ -34,6 +36,7 @@
     {
       "plugin": "github.repo-ops",
       "paths": [
+        ".github/workflows/crates.yml",
         ".github/workflows/release.yml",
         "src/jsdelivr.rs",
         "src/main.rs",
