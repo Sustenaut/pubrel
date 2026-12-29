@@ -1,0 +1,309 @@
+# Written by `pubrules sync` from the crates block of pubrules.json. Do not edit:
+# change pubrules.json and run `pubrules sync`.
+#
+# Packages each published crate of a release from the release's tag and attaches
+# the .crate files to the release;
+# then uploads each version crates.io lacks, dependencies first, by trusted
+# publishing, and checks crates.io's checksum is the attached file's.
+# It starts when a release is published (pubrel's release workflow makes it as the
+# release app; a release the workflow's own token makes starts nothing), or by hand
+# for a version released already, to attach what the release lacks or offer
+# crates.io what it does not hold yet.
+# Nothing a pull request does, a fork's included, reaches a job that can write.
+name: crates
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version: { description: "The version released already, X.Y.Z", required: true, type: string }
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      toolchain: ${{ steps.toolchain.outputs.version }}
+      upload: ${{ steps.attach.outputs.upload }}
+    steps:
+      - name: The release's tag
+        id: tag
+        env:
+          TAG: ${{ github.event.release.tag_name || format('v{0}', inputs.version) }}
+        shell: bash
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "$TAG is no release's tag, vX.Y.Z"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      # Only what was merged is packaged: the tag's commit is on the default branch.
+      - name: The tag's commit is on the default branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          branch=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$branch...$TAG" --jq .status)
+          case "$status" in
+            identical|behind) ;;
+            *) echo "$TAG's commit is not on $branch (it is $status of it): nothing is packaged from it"; exit 1 ;;
+          esac
+          # A private repository's crates are never offered to crates.io.
+          visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          [ "$visibility" = public ] || { echo "this repository is $visibility: its crates go to no public registry"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+      # The publish job installs this same version, so cargo packages the same bytes there.
+      - name: The stable toolchain
+        id: toolchain
+        shell: bash
+        run: |
+          rustup update stable --no-self-update && rustup default stable
+          echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: The crates to publish, dependencies first
+        shell: bash
+        env:
+          PUBLISHED: "null"
+        run: |
+          python3 - > "$RUNNER_TEMP/crates.txt" <<'PY'
+          import json, os, subprocess, sys
+          meta = json.loads(subprocess.run(["cargo", "metadata", "--no-deps", "--locked", "--format-version", "1"],
+                                           check=True, capture_output=True, text=True).stdout)
+          named = json.loads(os.environ["PUBLISHED"])
+          chosen = {p["name"]: p for p in meta["packages"]
+                    if (p["name"] in named if named is not None else p.get("publish") != [])}
+          if named is not None and set(named) - set(chosen):
+              sys.exit(f"pubrules.json's published names no package of the workspace: {sorted(set(named) - set(chosen))}")
+          done = []
+          def visit(name, seen=()):
+              if name in done:
+                  return
+              if name in seen:
+                  sys.exit(f"the published crates depend on each other in a cycle through {name}")
+              for d in chosen[name]["dependencies"]:
+                  if d["name"] in chosen and d.get("kind") != "dev":
+                      visit(d["name"], (*seen, name))
+              done.append(name)
+          for name in sorted(chosen):
+              visit(name)
+          for name in done:
+              print(name, chosen[name]["version"])
+          PY
+          cat "$RUNNER_TEMP/crates.txt"
+      # Each crate's build is verified here, where no registry token exists.
+      - name: Package each crate, and attach those the release lacks
+        id: attach
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          entry() {
+            curl -sSf -A "pubrules crates.yml (https://github.com/$GITHUB_REPOSITORY)" \
+              "https://crates.io/api/v1/crates/$1/$2" 2>/dev/null | jq -ce '.version'
+          }
+          held() { entry "$1" "$2" > /dev/null; }
+          # Every crate packaged at once: a crate depending on another of them that
+          # crates.io lacks yet is verified against the packaged one (cargo's overlay).
+          args=()
+          while read -r name version; do args+=(-p "$name"); done < "$RUNNER_TEMP/crates.txt"
+          cargo package --locked "${args[@]}"
+          attached="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          upload=false
+          while read -r name version; do
+            file="$name-$version.crate"
+            grep -qxF "$file" <<<"$attached" || gh release upload "$TAG" "target/package/$file"
+            held "$name" "$version" || upload=true
+          done < "$RUNNER_TEMP/crates.txt"
+          echo "upload=$upload" >> "$GITHUB_OUTPUT"
+
+  # Each published crate's binaries, built from the tag for each target, attached with their
+  # sha256 and a build provenance attestation: CI downloads a pinned binary rather than
+  # compiling it. Archives the release holds already are kept, so a rerun is a no-op.
+  binaries:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ["x86_64-unknown-linux-musl"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ needs.package.outputs.tag }}
+      - name: The toolchain the package job used, for the target
+        shell: bash
+        env:
+          TOOLCHAIN: ${{ needs.package.outputs.toolchain }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update --target "$TARGET"
+          rustup default "$TOOLCHAIN"
+          case "$TARGET" in *-linux-musl) sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools ;; esac
+      - name: The binaries of the crates to publish
+        shell: bash
+        run: |
+          python3 - > "$RUNNER_TEMP/crates.txt" <<'PY'
+          import json, os, subprocess, sys
+          meta = json.loads(subprocess.run(["cargo", "metadata", "--no-deps", "--locked", "--format-version", "1"],
+                                           check=True, capture_output=True, text=True).stdout)
+          named = json.loads(os.environ["PUBLISHED"])
+          chosen = {p["name"]: p for p in meta["packages"]
+                    if (p["name"] in named if named is not None else p.get("publish") != [])}
+          if named is not None and set(named) - set(chosen):
+              sys.exit(f"pubrules.json's published names no package of the workspace: {sorted(set(named) - set(chosen))}")
+          done = []
+          def visit(name, seen=()):
+              if name in done:
+                  return
+              if name in seen:
+                  sys.exit(f"the published crates depend on each other in a cycle through {name}")
+              for d in chosen[name]["dependencies"]:
+                  if d["name"] in chosen and d.get("kind") != "dev":
+                      visit(d["name"], (*seen, name))
+              done.append(name)
+          for name in sorted(chosen):
+              visit(name)
+          for name in done:
+              print(name, chosen[name]["version"])
+          PY
+          cat > "$RUNNER_TEMP/bins.py" <<'PY'
+          import json, subprocess
+          meta = json.loads(subprocess.run(["cargo", "metadata", "--no-deps", "--locked", "--format-version", "1"],
+                                           check=True, capture_output=True, text=True).stdout)
+          listed = {line.split()[0] for line in open(0) if line.strip()}
+          for p in meta["packages"]:
+              if p["name"] in listed:
+                  for t in p["targets"]:
+                      if "bin" in t["kind"]:
+                          print(p["name"], t["name"], p["version"])
+          PY
+          python3 "$RUNNER_TEMP/bins.py" < "$RUNNER_TEMP/crates.txt" > "$RUNNER_TEMP/bins.txt"
+          cat "$RUNNER_TEMP/bins.txt"
+          [ -s "$RUNNER_TEMP/bins.txt" ] || { echo "the published crates have no binary to build"; exit 1; }
+        env:
+          PUBLISHED: "null"
+      - name: Build and pack each binary
+        id: pack
+        shell: bash
+        env:
+          TAG: ${{ needs.package.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          crates=()
+          while read -r crate bin version; do crates+=(-p "$crate"); done < "$RUNNER_TEMP/bins.txt"
+          cargo build --locked --release --target "$TARGET" "${crates[@]}"
+          mkdir -p "$RUNNER_TEMP/out"
+          while read -r crate bin version; do
+            built="target/$TARGET/release/$bin"
+            # The binary says the version it is named by, and a musl build links nothing at run time.
+            "$built" --version | grep -qwF "$version" || { echo "$bin --version does not say $version"; exit 1; }
+            case "$TARGET" in *-linux-musl)
+              file "$built" | grep -qE 'statically linked|static-pie linked' || { echo "$bin is not static: $(file "$built")"; exit 1; } ;;
+            esac
+            archive="$bin-$version-$TARGET.tar.gz"
+            tar -czf "$RUNNER_TEMP/out/$archive" -C "target/$TARGET/release" "$bin"
+            (cd "$RUNNER_TEMP/out" && sha256sum "$archive" > "$archive.sha256")
+          done < "$RUNNER_TEMP/bins.txt"
+          ls -l "$RUNNER_TEMP/out"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/out/*.tar.gz
+      - name: Attach what the release lacks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.package.outputs.tag }}
+        run: |
+          attached="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          for file in "$RUNNER_TEMP"/out/*; do
+            grep -qxF "$(basename "$file")" <<<"$attached" || gh release upload "$TAG" "$file"
+          done
+
+  # The crates.io token lives only in this job, for cargo publish --no-verify alone: no
+  # build script runs beside it. Then crates.io's checksum of each upload must be the
+  # sha256 GitHub records for the release's .crate. Versions crates.io holds are skipped,
+  # so a rerun is a no-op.
+  crates-io:
+    needs: package
+    if: needs.package.outputs.upload == 'true'
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ needs.package.outputs.tag }}
+      - name: The toolchain the package job used
+        shell: bash
+        env:
+          TOOLCHAIN: ${{ needs.package.outputs.toolchain }}
+        run: rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update && rustup default "$TOOLCHAIN"
+      - name: The crates to publish, dependencies first
+        shell: bash
+        env:
+          PUBLISHED: "null"
+        run: |
+          python3 - > "$RUNNER_TEMP/crates.txt" <<'PY'
+          import json, os, subprocess, sys
+          meta = json.loads(subprocess.run(["cargo", "metadata", "--no-deps", "--locked", "--format-version", "1"],
+                                           check=True, capture_output=True, text=True).stdout)
+          named = json.loads(os.environ["PUBLISHED"])
+          chosen = {p["name"]: p for p in meta["packages"]
+                    if (p["name"] in named if named is not None else p.get("publish") != [])}
+          if named is not None and set(named) - set(chosen):
+              sys.exit(f"pubrules.json's published names no package of the workspace: {sorted(set(named) - set(chosen))}")
+          done = []
+          def visit(name, seen=()):
+              if name in done:
+                  return
+              if name in seen:
+                  sys.exit(f"the published crates depend on each other in a cycle through {name}")
+              for d in chosen[name]["dependencies"]:
+                  if d["name"] in chosen and d.get("kind") != "dev":
+                      visit(d["name"], (*seen, name))
+              done.append(name)
+          for name in sorted(chosen):
+              visit(name)
+          for name in done:
+              print(name, chosen[name]["version"])
+          PY
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - name: Publish each version crates.io lacks, and check its checksum
+        shell: bash
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.package.outputs.tag }}
+        run: |
+          entry() {
+            curl -sSf -A "pubrules crates.yml (https://github.com/$GITHUB_REPOSITORY)" \
+              "https://crates.io/api/v1/crates/$1/$2" 2>/dev/null | jq -ce '.version'
+          }
+          held() { entry "$1" "$2" > /dev/null; }
+          while read -r name version; do
+            if held "$name" "$version"; then echo "$name $version is on crates.io already"; continue; fi
+            cargo publish --locked --no-verify -p "$name"
+            digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              --jq ".assets[] | select(.name == \"$name-$version.crate\") | .digest // empty")
+            # The next crate may depend on this one: wait until crates.io holds it.
+            for _ in 1 2 3 4 5 6 7 8 9 10; do held "$name" "$version" && break; sleep 15; done
+            sum=$(entry "$name" "$version" | jq -r .checksum)
+            [ "sha256:$sum" = "$digest" ] || { echo "crates.io's $name $version is $sum, the release's .crate $digest"; exit 1; }
+          done < "$RUNNER_TEMP/crates.txt"

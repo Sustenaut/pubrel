@@ -25,6 +25,12 @@
       }
     ]
   },
+  "crates": {
+    "crates_io": true,
+    "binaries": [
+      "x86_64-unknown-linux-musl"
+    ]
+  },
   "protect": {
     "checks": [
       "ci / passed",
