@@ -599,9 +599,9 @@ yourself with `pubrel add`.
   without `--links`: "Proved of a model in Lean: `rate_kept`", or "Checked in
   a Quint model: ...", each with what the rule assumes. Neither is about the code
   itself, which its scenarios run. The question says when one states something
-  else than it did. Whether that is less is for a person to read, and what a
-  definition behind it says isn't followed. This, and leaving out comments,
-  needs pubdep 0.3.0.
+  else than it did, or no longer holds the rule. Whether that is less is for a
+  person to read, and what a definition behind it says isn't followed. This, and
+  leaving out comments, needs pubdep 0.3.0, and naming a lost proof 0.3.1.
 - **`--write`** records the calculated changes, and notes in each file what it
   was calculated from. Run again, it replaces or deletes only those of this
   branch that nobody has edited.

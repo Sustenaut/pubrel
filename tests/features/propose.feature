@@ -292,6 +292,28 @@ Feature: The changes of a branch are calculated from what it moved
       Then it succeeds
       And it prints "a rule changed with the code: A rate is used as the office gives it (`rate_kept` states something else than it did: read whether that is less)"
 
+    Scenario: A rule that lost its proof is for a person to read
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"moved": "changed", "known": "shown", "by": [], "dropped": ["rate_kept"], "answers": []}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "a rule changed with the code: A rate is used as the office gives it (`rate_kept` no longer proves or checks it: read whether anything else does)"
+
+    Scenario: A rule can lose one proof while the other states something else
+      Given a cargo crate released and tagged at "0.1.0", whose API is checked
+      And pubdep says what moved, and of the rule's answers:
+        """
+        {"moved": "changed", "known": "proved", "by": ["rate_kept"], "restated": ["rate_kept"], "dropped": ["rate_once", "rate_whole"], "answers": []}
+        """
+      When a branch changes "src/lib.rs"
+      And I run "pubrel propose origin/main --links"
+      Then it succeeds
+      And it prints "(`rate_kept` states something else than it did: read whether that is less; `rate_once` and `rate_whole` no longer prove or check it: read whether anything else does)"
+
   @rule:pubrel.propose.api-checked
   Rule: A library's names are settled only when its public API was checked at the level they claim
 
