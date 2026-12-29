@@ -11,6 +11,7 @@
     {
       "plugin": "crates-io.publish",
       "paths": [
+        ".github/workflows/crates.yml",
         ".github/workflows/release.yml",
         "src/main.rs"
       ],
