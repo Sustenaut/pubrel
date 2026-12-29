@@ -59,6 +59,8 @@ pub struct Rule {
     pub held: Option<String>,
     /// Those of them that state something else than they did.
     pub restated: Vec<String>,
+    /// The theorems and properties that held it and no longer do.
+    pub dropped: Vec<String>,
 }
 
 /// A scenario that ran on an answer kept of a server, or on a fault.
@@ -111,6 +113,7 @@ pub fn read(text: &str) -> Result<Vec<Moved>, String> {
                             tested: tested(rule),
                             held: held(rule),
                             restated: words(rule, "restated"),
+                            dropped: words(rule, "dropped"),
                         })
                     })
                     .collect::<Result<_, String>>()?,
@@ -689,6 +692,36 @@ fn promised(rule: &Rule) -> String {
     )
 }
 
+/// Where a rule may be held less firmly than it was: a proof of it that states
+/// something else, or one that is gone.
+fn weaker(rule: &Rule) -> Vec<String> {
+    let names = |of: &[String]| quoted(of.iter().map(String::as_str));
+    let mut less = Vec::new();
+    if !rule.restated.is_empty() {
+        let (state, they) = if rule.restated.len() == 1 {
+            ("states", "it")
+        } else {
+            ("state", "they")
+        };
+        less.push(format!(
+            "{} {state} something else than {they} did: read whether that is less",
+            names(&rule.restated)
+        ));
+    }
+    if !rule.dropped.is_empty() {
+        let (prove, check) = if rule.dropped.len() == 1 {
+            ("proves", "checks")
+        } else {
+            ("prove", "check")
+        };
+        less.push(format!(
+            "{} no longer {prove} or {check} it: read whether anything else does",
+            names(&rule.dropped)
+        ));
+    }
+    less
+}
+
 fn promises(base: &Moved, out: &mut Proposal) {
     let moved = base.code != "same";
     for rule in &base.rules {
@@ -701,17 +734,9 @@ fn promises(base: &Moved, out: &mut Proposal) {
             (_, false) => ("a rule changed, and no code moved", "internal"),
         };
         let mut ask = format!("{says}: {}", rule.says);
-        if !rule.restated.is_empty() {
-            let (state, they) = if rule.restated.len() == 1 {
-                ("states", "it")
-            } else {
-                ("state", "they")
-            };
-            let _ = write!(
-                ask,
-                " ({} {state} something else than {they} did: read whether that is less)",
-                quoted(rule.restated.iter().map(String::as_str))
-            );
+        let less = weaker(rule);
+        if !less.is_empty() {
+            let _ = write!(ask, " ({})", less.join("; "));
         }
         out.questions.push(Question {
             name: format!("rule:{}", rule.id),
