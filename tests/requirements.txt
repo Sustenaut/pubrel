@@ -2,5 +2,5 @@
 # resolved set with hashes lives in requirements.lock; regenerate it with
 # `make lock`.
 # The steps and plugin the suite runs with; the nightly moves the pin.
-pubtestrules==0.8.15
+pubtestrules==0.9.3
 -r requirements-pubrules.txt
