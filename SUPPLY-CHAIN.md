@@ -40,7 +40,7 @@ macro (P): code that runs while compiling.
 | `libc` | 0.2.190 | B | not audited (exempt) | Built only on targets where cpufeatures needs it (aarch64 Linux, for sha2), not on x86_64. No full audit in the imported sets as of 2026-10-09; Mozilla's safe-to-deploy deltas reach 0.2.176. |
 | `memchr` | 2.8.3 | - | not audited (exempt) | No full audit in the imported sets as of 2026-10-09; Zcash's safe-to-deploy deltas reach 2.7.5. |
 | `pkg-config` | 0.3.34 | - | audited by mozilla |  |
-| `proc-macro2` | 1.0.112 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `proc-macro2` | 1.0.113 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
 | `publet-core` | 0.3.1 | - | trusted publisher (schryer) | Published by pubrel's own author from the publet repository, where it is developed, fuzzed and released under the same rules as pubrel. |
 | `pubsign` | 0.1.1 | - | trusted publisher (schryer) | First-party, as publet-core is: published by pubrel's own author from Sustenaut/pubsign, whose own supply chain is vetted; it forbids unsafe code. Reaches pubrel through publet-core 0.3, which verifies ML-DSA-87 signatures with it. |
 | `quote` | 1.0.47 | B | audited by mozilla |  |
@@ -57,9 +57,9 @@ macro (P): code that runs while compiling.
 | `signature` | 3.0.0 | - | not audited (exempt) | Ships in pubrel through publet-core 0.1.4 (via ed25519 3). Zcash audited 2.1.0 and the delta to 2.2.0; nothing covers 2.2.0 to 3.0.0 (12 files, +649/-451). forbid(unsafe_code). No advisory. As of 2026-10-28. Review by 2027-01-28. |
 | `subtle` | 2.6.1 | - | audited by isrg |  |
 | `syn` | 2.0.119 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `syn` | 3.0.10 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `thiserror` | 2.0.24 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
-| `thiserror-impl` | 2.0.24 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `syn` | 3.0.12 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `thiserror` | 2.0.27 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
+| `thiserror-impl` | 2.0.27 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing, as publet does. |
 | `tinyvec` | 1.13.3 | - | audited by mozilla |  |
 | `toml_datetime` | 0.6.11 | - | trusted publisher (epage) | Trusted by Mozilla and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing. |
 | `toml_edit` | 0.22.27 | - | trusted publisher (epage) | Trusted by Mozilla and the Bytecode Alliance, whose audits this project imports; pubrel adopts their decision rather than re-reviewing. |
