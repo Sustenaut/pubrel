@@ -23,6 +23,8 @@ mod ready;
 mod record;
 mod security;
 mod unfinished;
+#[cfg(test)]
+mod vectors;
 mod version;
 mod withdraw;
 

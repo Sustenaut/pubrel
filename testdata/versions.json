@@ -1,0 +1,1221 @@
+{
+  "description": "Which text is a release version, and the version each set of changes makes of the last.",
+  "texts": [
+    {
+      "text": "0.0.4",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": [
+        "0",
+        "0",
+        "4"
+      ]
+    },
+    {
+      "text": "1.2.3",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "text": "10.20.30",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": [
+        "10",
+        "20",
+        "30"
+      ]
+    },
+    {
+      "text": "1.0.0",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": [
+        "1",
+        "0",
+        "0"
+      ]
+    },
+    {
+      "text": "2.0.0",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": [
+        "2",
+        "0",
+        "0"
+      ]
+    },
+    {
+      "text": "1.1.7",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": [
+        "1",
+        "1",
+        "7"
+      ]
+    },
+    {
+      "text": "0.1.0",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": [
+        "0",
+        "1",
+        "0"
+      ]
+    },
+    {
+      "text": "18446744073709551615.0.0",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": [
+        "18446744073709551615",
+        "0",
+        "0"
+      ]
+    },
+    {
+      "text": "1.1.2-prerelease+meta",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": null
+    },
+    {
+      "text": "1.1.2+meta",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": null
+    },
+    {
+      "text": "1.0.0-alpha",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": null
+    },
+    {
+      "text": "1.0.0-alpha.1",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": null
+    },
+    {
+      "text": "1.0.0-0A.is.legal",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": null
+    },
+    {
+      "text": "1.0.0-rc.1+build.1",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": null
+    },
+    {
+      "text": "2.0.0+build.1848",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": null
+    },
+    {
+      "text": "1.0.0--",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": true,
+      "release": null
+    },
+    {
+      "text": "1",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2.3.4",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2.3-",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2.3+",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2.3-0123",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.1.2+.123",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "+invalid",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "alpha",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "01.1.1",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.01.1",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.1.01",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2.3.DEV",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2-SNAPSHOT",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "v1.2.3",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "-1.0.0",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1..3",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2.x",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "1.2.3-é",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "١.2.3",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    },
+    {
+      "text": "",
+      "source": "Semantic Versioning 2.0.0, the FAQ's regular expression",
+      "semver": false,
+      "release": null
+    }
+  ],
+  "bumps": [
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "changed"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "removed"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "added"
+      ],
+      "next": "0.1.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "fixed"
+      ],
+      "next": "0.1.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "security"
+      ],
+      "next": "0.1.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "0.1.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "0.1.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.0",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "changed"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "removed"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "added"
+      ],
+      "next": "0.1.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "fixed"
+      ],
+      "next": "0.1.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "security"
+      ],
+      "next": "0.1.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "0.1.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "0.1.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.1.9",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "0.2.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "changed"
+      ],
+      "next": "0.4.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "removed"
+      ],
+      "next": "0.4.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "added"
+      ],
+      "next": "0.3.2",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "fixed"
+      ],
+      "next": "0.3.2",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "security"
+      ],
+      "next": "0.3.2",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "0.3.2",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "0.4.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "0.4.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "0.3.2",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.3.1",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "0.4.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "changed"
+      ],
+      "next": "0.10.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "removed"
+      ],
+      "next": "0.10.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "added"
+      ],
+      "next": "0.9.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "fixed"
+      ],
+      "next": "0.9.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "security"
+      ],
+      "next": "0.9.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "0.9.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "0.10.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "0.10.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "0.9.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.9.9",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "0.10.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "changed"
+      ],
+      "next": "0.11.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "removed"
+      ],
+      "next": "0.11.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "added"
+      ],
+      "next": "0.10.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "fixed"
+      ],
+      "next": "0.10.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "security"
+      ],
+      "next": "0.10.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "0.10.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "0.11.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "0.11.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "0.10.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "0.10.0",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "0.11.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 4, read as the Cargo book, Specifying Dependencies, caret requirements"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "changed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "added"
+      ],
+      "next": "1.1.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "fixed"
+      ],
+      "next": "1.0.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "security"
+      ],
+      "next": "1.0.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "1.1.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "1.0.1",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.0.0",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "changed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "added"
+      ],
+      "next": "1.5.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "fixed"
+      ],
+      "next": "1.4.3",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "security"
+      ],
+      "next": "1.4.3",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "1.5.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "1.4.3",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.4.2",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "changed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "added"
+      ],
+      "next": "1.10.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "fixed"
+      ],
+      "next": "1.9.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "security"
+      ],
+      "next": "1.9.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "1.10.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "1.9.10",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "1.9.9",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "2.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "changed"
+      ],
+      "next": "3.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "removed"
+      ],
+      "next": "3.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "added"
+      ],
+      "next": "2.1.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "fixed"
+      ],
+      "next": "2.0.11",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "security"
+      ],
+      "next": "2.0.11",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "2.1.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "3.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "3.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "2.0.11",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "2.0.10",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "3.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "changed"
+      ],
+      "next": "11.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "removed"
+      ],
+      "next": "11.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "added"
+      ],
+      "next": "10.21.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "fixed"
+      ],
+      "next": "10.20.31",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "security"
+      ],
+      "next": "10.20.31",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "fixed",
+        "added"
+      ],
+      "next": "10.21.0",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 7"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "added",
+        "removed"
+      ],
+      "next": "11.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "security",
+        "changed",
+        "added"
+      ],
+      "next": "11.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "internal",
+        "fixed"
+      ],
+      "next": "10.20.31",
+      "compatible": true,
+      "source": "Semantic Versioning 2.0.0, item 6"
+    },
+    {
+      "previous": "10.20.30",
+      "categories": [
+        "internal",
+        "removed"
+      ],
+      "next": "11.0.0",
+      "compatible": false,
+      "source": "Semantic Versioning 2.0.0, item 8"
+    }
+  ]
+}

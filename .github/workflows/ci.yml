@@ -107,7 +107,7 @@ jobs:
           },
           "required": {
             "gates": "fmt-check lint doc publish-check",
-            "functional": "functional supply-chain-check",
+            "functional": "functional vectors-check supply-chain-check",
             "audit": "deny vet"
           }
         }
