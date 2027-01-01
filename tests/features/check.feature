@@ -43,3 +43,18 @@ Feature: CI holds every change to the rules
     And I run "pubrel check origin/main"
     Then it succeeds
     And it prints "1 change(s) recorded"
+
+  Scenario: A release merged after the branch began does not fail its check
+    When a branch changes "src/lib.rs" and records "fixed" "an off-by-one"
+    And main releases "added" "a feature" meanwhile
+    And I run "pubrel check origin/main"
+    Then it succeeds
+    And it prints "1 change(s) recorded"
+
+  Scenario: A change main has since released is not one the branch recorded
+    Given the unreleased changes "fixed" pushed to main
+    When a branch changes "src/lib.rs"
+    And main releases "added" "a feature" meanwhile
+    And I run "pubrel check origin/main"
+    Then it fails
+    And stderr mentions "records no change"
