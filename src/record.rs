@@ -736,26 +736,29 @@ pub fn pub_program() -> String {
     std::env::var("PUB").unwrap_or_else(|_| "pub".to_owned())
 }
 
-/// Confirm the `pub` this will drive is one pubrel is tested with: at
-/// least 0.1.0 and below 0.11.0. pub 0.2.0 changed only render pipelines'
-/// tool requirements, pub 0.3.0 only what it accepts of definitions and
-/// generation records, and the object size limit, and pub 0.4.0 only that readers
-/// refuse unsigned generation records and count only signed evidence, and pub 0.5.0 only
-/// that keys and signatures are dated when they are made, and pub 0.6.0 that
-/// new keys are ML-DSA-87 and new objects sha2-384, Ed25519 staying for legacy
-/// keys (pub 0.6.1 adds the `PUB_SIGNER` hook), and pub 0.7, not yet released,
-/// only its command line (the pub* exit codes, a one-line `pub --version`),
-/// and pub 0.8.0 adds `pub key succeed` and `pub corpus attest` (a corpus's
-/// move to a KMS-held key, and the attestation of its legacy objects),
-/// and pub 0.9.0 that `pub publish` exports only what it publishes and what that
-/// names, no longer all its store holds, and `pub build` refuses undated sources,
-/// and pub 0.10.0 that a parent corpus's records count only as far as its
-/// manifest covers them or its publisher signed them;
-/// pubrel reads either, and relies on nothing else of these, as its suite
-/// passing against each released one confirms. 0.7 was admitted ahead of
-/// its release, on pubrel#160's run against publet main's `pub`. CI runs the
-/// suite against pub 0.10.0 (its tools pin, publet tag v0.10.0). A later minor
-/// version is admitted once the suite passes against it.
+/// Confirm the `pub` this will drive is one pubrel is tested with: at least
+/// 0.1.0 and below 0.11.0. What each release changed that pubrel could meet:
+///
+/// - 0.2.0: only render pipelines' tool requirements.
+/// - 0.3.0: what it accepts of definitions and generation records, and the
+///   object size limit.
+/// - 0.4.0: readers refuse unsigned generation records and count only signed
+///   evidence.
+/// - 0.5.0: keys and signatures are dated when they are made.
+/// - 0.6.0: new keys are ML-DSA-87 and new objects sha2-384; Ed25519 stays for
+///   legacy keys. 0.6.1 adds the `PUB_SIGNER` hook.
+/// - 0.7.0: its command line (the pub* exit codes, a one-line `pub --version`).
+/// - 0.8.0: `pub key succeed` and `pub corpus attest` (a corpus's move to a
+///   KMS-held key, and the attestation of its legacy objects).
+/// - 0.9.0: `pub publish` exports only what it publishes and what that names, no
+///   longer all its store holds, and `pub build` refuses undated sources.
+/// - 0.10.0: a parent corpus's records count only as far as its manifest covers
+///   them or its publisher signed them.
+///
+/// pubrel reads the output of each, and relies on nothing else of these, as its
+/// suite passing against each one confirms. CI runs the suite against pub 0.10.0
+/// (its tools pin, publet tag v0.10.0). A later minor version is admitted once
+/// the suite passes against it.
 ///
 /// # Errors
 ///

@@ -31,6 +31,10 @@ toml_edit = "0.22"
 [package.metadata.cublet]
 tier = 2
 tests = []
+# The programs of ours it starts under a name it works out. Not `pubrules`, which it runs
+# only where a repository's release.json says so: pubrules starts pubrel itself, so naming
+# it here would have each wait for the other's release.
+programs = ["pub", "pubdep"]
 
 [workspace.metadata.pubdep]
 name = "pubrel"
