@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Generate testdata/ from sources independent of pubrel.
 
-Nothing here calls pubrel or a crate it uses. Expected values come from:
+Nothing here calls pubrel, a crate it uses, or the network. Expected values come from:
 
-- Semantic Versioning 2.0.0 (https://semver.org/spec/v2.0.0.html): the grammar,
-  by the regular expression its FAQ publishes, and which part each kind of
-  change increments and resets (items 6 to 8);
-- Cargo's caret requirements (https://doc.rust-lang.org/cargo/reference/
-  specifying-dependencies.html), for which versions a release below 1.0.0 is
-  compatible with. Each bump is checked here against the table they give;
+- the Semantic Versioning 2.0.0 specification: the grammar, by the regular
+  expression its FAQ publishes, and which part each kind of change increments
+  and resets (items 6 to 8);
+- Cargo's caret requirements (the Cargo book, Specifying Dependencies), for
+  which versions a release below 1.0.0 is compatible with. Each bump is
+  checked here against the table they give;
 - Python's own TOML and JSON readers (tomllib, json), for manifests, change
   files and corpus.lock;
 - RFC 8949's core deterministic encoding, written out below, for signed
@@ -37,7 +37,7 @@ def write(name, data):
 
 # --- Versions ---------------------------------------------------------------
 
-# The expression semver.org's FAQ gives, with its named groups.
+# The expression the specification's FAQ gives, with its named groups.
 GRAMMAR = re.compile(
     r"^(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)"
     r"(?:-(?P<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)"
