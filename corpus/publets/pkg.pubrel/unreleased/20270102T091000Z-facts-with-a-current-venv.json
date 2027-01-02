@@ -1,1 +1,0 @@
-{"category": "fixed", "change": "A security fact is no longer read with a tool from .venv that is older than its pin: pubrel refuses it, as it does for a check"}
