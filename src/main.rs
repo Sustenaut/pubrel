@@ -56,7 +56,8 @@ usage: pubrel <command> [--package NAME]
                           above its changes; with no text, print it
   next                    the version the unreleased changes imply
   check BASE              CI: a code change records what it changes; a release
-                          is the bump its changes require, and published
+                          is the bump its changes require, and published, and
+                          its changelog is what its signed record gives
   prepare [--no-pr]       cut a release in a worktree from origin/main: claim
                           its branch, publish the package publet, commit,
                           and open a release PR
@@ -1547,12 +1548,13 @@ fn exported_cleanly(cfg: &Config, head: &str) -> Result<(), String> {
     ))
 }
 
-/// Set `cfg`'s manifest to `release`. Crates released with versions of
-/// their own keep their pins through a workspace bump; releasing one of
-/// them pins its new version in the workspace that depends on it: every
-/// `cargo-workspace` package's manifest, and the repository's root
-/// `Cargo.toml` too, which is the workspace where every package is a
-/// `cargo-package` and none is the workspace itself.
+/// Set `cfg`'s manifest to `release`.
+///
+/// Crates released with versions of their own keep their pins through a
+/// workspace bump. Releasing one of them pins its new version in the
+/// workspace that depends on it: in every `cargo-workspace` package's
+/// manifest, and in the repository's root `Cargo.toml`. The root is the
+/// workspace where every package is a `cargo-package`.
 fn set_versions(cfg: &Config, all: &[Config], release: &Version) -> Result<(), String> {
     let own: Vec<String> = all
         .iter()
@@ -1609,6 +1611,12 @@ fn changelog() -> Result<(), String> {
 }
 
 /// A package's changelog as its package publet gives it.
+///
+/// `prepare` writes this text and `check` compares a release with it, and
+/// the two may be different versions of pubrel. So a change of the format,
+/// here or in `record::section`, fails the check of a release cut by the
+/// new version in a repository that still pins the old one: its changelog
+/// entry tells repositories to move that pin first.
 fn changelog_text(cfg: &Config) -> Result<String, String> {
     let body: String = record::releases(cfg)?.iter().map(record::section).collect();
     Ok(format!(

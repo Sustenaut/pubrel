@@ -31,6 +31,9 @@ Earlier versions get no separate fixes.
   checks or the release records an approver, and its `summary` claim when
   it has one.
 
+On a release pull request, `check` also refuses a changelog that is not
+what the package publet gives.
+
 If `release.json` has neither `key` nor `keys`, they print a warning and do
 not check signatures. A key is trusted because the repository names it, so a
 change to `key` or `keys` is a change to `release.json`, reviewed like any
@@ -64,7 +67,9 @@ signature-checked like the identity and release claims.
 `pubrel prepare` runs the commands that `release.json`'s `security` section
 declares, with `sh -c`, on the machine of whoever cuts the release. Treat
 `release.json` as code. `check` and `tag`, which run in CI, do not run those
-commands.
+commands. The commands run without `PUB_SIGNER` and the `RELEASE_TOKEN` it uses, which
+a release cut in CI is signed with. That keeps the two from a command that
+prints its environment. It does not contain a hostile one.
 
 ## What is checked in pubrel itself
 
@@ -78,6 +83,8 @@ runs:**
 - the unit tests, on Linux, macOS and Windows;
 - the Gherkin suite, which runs the built binary against throwaway
   repositories;
+- `make vectors-check`: the test vectors are what `tools/vectors/generate.py`
+  makes from their independent sources;
 - on a pull request, `pubrel check`, through pubrel's own release
   workflow built from the checkout;
 - `cargo deny check`: fails on any crate in the dependency tree with a
@@ -114,10 +121,21 @@ from a label. A pull request labelled `release-pubrel` merges, CI passes on
 tag) runs `pubrel ready` and comments the plan on the pull request. It
 holds no secret. Once a member of package-release-squad approves the
 `release-pubrel` environment, the convergence engine checks the approver
-and cuts the release in a Job of its own, signed with that approver's key.
+and the release is cut and signed with that approver's key. It is cut in a
+Job of the engine's own or in the workflow's approved job. In the second case
+the engine signs each object itself, so the key never reaches the runner, and
+checks the finished commit before it pushes it.
 A labelled pull request that records no change gets a comment saying there
 is nothing to release, and no approval is asked for.
 Either way, `check` and `tag` verify the release as above.
+
+**How a release reaches its users:** `crates.yml` starts when the release is
+published, and takes only a tag whose commit is on `main`. It attaches the
+packaged `.crate`, then uploads it to crates.io by trusted publishing, so no
+registry token is stored. It fails if crates.io's checksum is not the attached
+file's. It also attaches a static Linux binary (`x86_64-unknown-linux-musl`)
+with its SHA-256 and a build provenance attestation, which
+`gh attestation verify FILE --repo Sustenaut/pubrel` checks.
 
 **In the package:** [`SUPPLY-CHAIN.md`](SUPPLY-CHAIN.md) lists every crate
 pubrel builds, for any target, whether it runs code at build time, and how

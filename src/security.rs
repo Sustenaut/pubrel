@@ -406,7 +406,7 @@ fn venv_current(declared: &Declared, dir: &Path) -> Result<(), String> {
             }
             None => {
                 return Err(format!(
-                    "the security checks run .venv/bin/{tool}, which is not installed: run \
+                    "the security checks and facts run .venv/bin/{tool}, which is not installed: run \
                      `make venv`, then prepare again"
                 ));
             }
