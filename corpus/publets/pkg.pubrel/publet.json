@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrel 0.11.5 is released as v0.11.5 from commit 44c15a9f16dd0d5bef2a302ded2f02ab282738e4.",
+      "content": "pubrel 0.12.0 is released as v0.12.0 from commit 626edd129f79d6e8cdee63c8cec9101e751cab4f.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrel",
-            "0.11.5",
+            "0.12.0",
             "pubrel --version",
-            "pubrel 0.11.5",
-            "v0.11.5",
-            "44c15a9f16dd0d5bef2a302ded2f02ab282738e4"
+            "pubrel 0.12.0",
+            "v0.12.0",
+            "626edd129f79d6e8cdee63c8cec9101e751cab4f"
           ]
         ]
       },
-      "scope": "the published release v0.11.5 of pubrel",
+      "scope": "the published release v0.12.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "44c15a9f16dd0d5bef2a302ded2f02ab282738e4"
+          "revision": "626edd129f79d6e8cdee63c8cec9101e751cab4f"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrel 0.11.5 was released on 2027-01-02 from commit 44c15a9f16dd0d5bef2a302ded2f02ab282738e4 with these changes.",
+      "content": "pubrel 0.12.0 was released on 2027-01-02 from commit 626edd129f79d6e8cdee63c8cec9101e751cab4f with these changes.",
       "data": {
         "columns": [
           {
@@ -57,37 +57,33 @@
         ],
         "rows": [
           [
-            "internal",
-            "Update other crates the supply-chain audits cover"
-          ],
-          [
-            "internal",
-            "The manifest names the programs of ours pubrel starts, `pub` and `pubdep`, so a release of one that changes what it says to pubrel comes first. The README says that pubdep follows the definitions behind a proof"
-          ],
-          [
-            "internal",
-            "The version arithmetic, and how pubrel reads manifests, change files, corpus.lock and signed objects, are tested against vectors that `tools/vectors/generate.py` makes from Semantic Versioning, Cargo's caret rule, Python's own readers and RFC 8949"
+            "fixed",
+            "`pubrel check` refuses a release whose CHANGELOG.md is not what its signed record gives. Before, nothing compared the two, so an edited changelog passed"
           ],
           [
             "fixed",
-            "`pubrel check` compares a branch with where it left main, so a release merged since no longer fails it with an object that is \"not in corpus/objects\". It also no longer takes a change that main has since released for one the branch recorded"
+            "A security fact is no longer read with a tool from .venv that is older than its pin: pubrel refuses it, as it does for a check"
+          ],
+          [
+            "changed",
+            "Security checks and facts no longer see `PUB_SIGNER` or `RELEASE_TOKEN`, which a release is signed with. One that used either has to get it another way"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.5 of pubrel",
+      "scope": "the published release v0.12.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "44c15a9f16dd0d5bef2a302ded2f02ab282738e4"
+          "revision": "626edd129f79d6e8cdee63c8cec9101e751cab4f"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrel 0.11.5 passed these security checks before release on 2027-01-02.",
+      "content": "pubrel 0.12.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -133,7 +129,7 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.86.0",
-            "audit/pubrel-0.11.5.md: pubrel 0.11.5 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0) against the current standard (45390b67d5e4); 0 findings block a release"
+            "audit/pubrel-0.12.0.md: pubrel 0.12.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0) against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
@@ -161,39 +157,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/53264669926"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/53280986573"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "8066ba3b0b12934d10ebbbe1f551896bd1288e96988f2af846e613241a8dbc2b"
+            "e8c28ddee43924a1afd60b03a4efe296a39b25d15860ce47aa14c71e49dd1a45"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "44c15a9f16dd0d5bef2a302ded2f02ab282738e4"
+            "626edd129f79d6e8cdee63c8cec9101e751cab4f"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "44c15a9f16dd0d5bef2a302ded2f02ab282738e4"
+            "626edd129f79d6e8cdee63c8cec9101e751cab4f"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.5 of pubrel",
+      "scope": "the published release v0.12.0 of pubrel",
       "sources": [
         {
           "ref": "pubrel",
-          "revision": "44c15a9f16dd0d5bef2a302ded2f02ab282738e4"
+          "revision": "626edd129f79d6e8cdee63c8cec9101e751cab4f"
         }
       ]
     }
