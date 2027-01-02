@@ -21,7 +21,8 @@
       "plugin": "github.actions-oidc",
       "paths": [
         ".github/workflows/ci.yml",
-        ".github/workflows/crates.yml"
+        ".github/workflows/crates.yml",
+        ".github/workflows/release.yml"
       ],
       "mode": "required"
     },
@@ -67,6 +68,10 @@
     {
       "path": "tests/conftest.py",
       "reason": "Makes pubtest's stand-in gh, which records what it was asked and reaches no GitHub"
+    },
+    {
+      "path": "tests/steps/test_release_workflow.py",
+      "reason": "Runs release.yml's shell with a stand-in curl, which reaches neither GitHub nor an engine"
     },
     {
       "path": "tests/steps/test_pubrel.py",

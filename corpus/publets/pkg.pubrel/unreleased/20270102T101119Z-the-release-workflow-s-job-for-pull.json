@@ -1,0 +1,4 @@
+{
+  "category": "security",
+  "change": "The release workflow's job for pull requests may only read. Tagging has a job of its own, on a push to main"
+}

@@ -16,6 +16,16 @@ Feature: One repository releases several packages
     And the tag "demo-algo-v0.1.0" exists
     And "gh" was run with arguments matching "release create demo-algo-v0.1.0 *"
 
+  Scenario: What is due is printed for each package that can be tagged, though another cannot
+    Given the file "crates/algo/Cargo.toml" is removed
+    When I run "pubrel tag --due"
+    Then it fails
+    And it prints:
+      """
+      v0.1.0
+      """
+    And stderr mentions "demo-algo: "
+
   Scenario: The crate with its own version is released alone, and pinned
     When "demo-algo" records "added" "a faster sort" and is released
     Then the release branch is "release/demo-algo-v0.1.1"

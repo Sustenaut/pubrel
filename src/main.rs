@@ -84,7 +84,9 @@ usage: pubrel <command> [--package NAME]
   withdraw --unfinished [BRANCH]
                           clear a prepare that was killed: worktree, branch, claim
   changelog               regenerate each package's changelog from its publet
-  tag                     CI on main: tag and release what was published
+  tag [--due]             CI on main: tag and release what was published.
+                          --due only prints the tags it would make, one a
+                          line, and fails where it would
   --version, version      this pubrel's version
   --help, -h, help        this text
 
@@ -178,7 +180,7 @@ fn main() -> ExitCode {
             },
         ),
         Some("changelog") => changelog(),
-        Some("tag") => tag(),
+        Some("tag") => tag(args.iter().any(|a| a == "--due")),
         Some("publish") => publish(package, args.iter().any(|a| a == "--dry-run")),
         _ => Err(USAGE.to_owned()),
     };
@@ -1629,16 +1631,29 @@ fn write_changelog(cfg: &Config) -> Result<(), String> {
     Ok(())
 }
 
-/// Tag every package whose release main now holds. One release pull
-/// request may release several packages, so one failing does not stop the
-/// others: each is tried, and every failure is reported.
-fn tag() -> Result<(), String> {
+/// Tag every package whose release main now holds, or with `due` only print
+/// the tags that would be made. One release pull request may release several
+/// packages, so one failing does not stop the others: each is tried, and
+/// every failure is reported.
+fn tag(due: bool) -> Result<(), String> {
     let all = packages()?;
     let several = all.len() > 1;
+    let one = |cfg: &Config| match untagged(cfg)? {
+        Untagged::Due(release) if due => {
+            println!("{}", release.tag);
+            Ok(())
+        }
+        Untagged::Due(release) => tag_one(cfg, &release),
+        Untagged::Nothing(_) if due => Ok(()),
+        Untagged::Nothing(why) => {
+            println!("{why}");
+            Ok(())
+        }
+    };
     let failed: Vec<String> = all
         .iter()
         .filter_map(|cfg| {
-            tag_one(cfg).err().map(|e| {
+            one(cfg).err().map(|e| {
                 if several {
                     format!("{}: {e}", cfg.name)
                 } else {
@@ -1654,24 +1669,42 @@ fn tag() -> Result<(), String> {
     }
 }
 
-/// Tag and release `cfg`'s manifest version, if it is published and untagged.
-fn tag_one(cfg: &Config) -> Result<(), String> {
+/// A release main holds that has no tag yet, with all its tag and GitHub
+/// release say.
+struct Release {
+    version: Version,
+    tag: String,
+    annotation: String,
+    commit: String,
+    notes: String,
+}
+
+/// What `tag` has to do for one package.
+enum Untagged {
+    Due(Release),
+    Nothing(String),
+}
+
+/// `cfg`'s manifest version, if it is published and untagged. Everything
+/// that can keep it from being tagged is looked at here, before anything is
+/// written, so `tag --due` fails wherever `tag` would.
+fn untagged(cfg: &Config) -> Result<Untagged, String> {
     let version = cfg.manifest_version()?;
     let tag = cfg.git_tag(&version);
     if !run("git", &["tag", "-l", &tag], &cfg.root)?
         .trim()
         .is_empty()
     {
-        println!("{tag} already exists; nothing to do");
-        return Ok(());
+        return Ok(Untagged::Nothing(format!(
+            "{tag} already exists; nothing to do"
+        )));
     }
     let lock = lock_text(cfg);
     if record::published_version(cfg, lock.as_deref())?.as_ref() != Some(&version) {
-        println!(
+        return Ok(Untagged::Nothing(format!(
             "{version} is not a published release of {}; nothing to tag",
             cfg.package
-        );
-        return Ok(());
+        )));
     }
     let identity =
         record::locked(lock.as_deref(), &format!("{}#identity", cfg.package)).unwrap_or_default();
@@ -1690,35 +1723,53 @@ fn tag_one(cfg: &Config) -> Result<(), String> {
         cfg.name, cfg.package, cfg.tag
     );
     let commit = release_commit(cfg, &release)?;
+    let notes = notes(cfg, &version)?;
+    Ok(Untagged::Due(Release {
+        version,
+        tag,
+        annotation,
+        commit,
+        notes,
+    }))
+}
+
+/// Tag and release what `untagged` found.
+fn tag_one(cfg: &Config, release: &Release) -> Result<(), String> {
+    let Release {
+        version,
+        tag,
+        annotation,
+        commit,
+        notes,
+    } = release;
     match std::env::var("GITHUB_REPOSITORY") {
         Ok(repository) if !repository.is_empty() => {
-            tag_through_api(cfg, &repository, &tag, &annotation, &commit)?;
+            tag_through_api(cfg, &repository, tag, annotation, commit)?;
         }
         _ => {
             run(
                 "git",
-                &["tag", "-a", &tag, "-m", &annotation, &commit],
+                &["tag", "-a", tag, "-m", annotation, commit],
                 &cfg.root,
             )?;
-            run("git", &["push", "origin", &tag], &cfg.root)?;
+            run("git", &["push", "origin", tag], &cfg.root)?;
         }
     }
-    let notes = notes(cfg, &version)?;
     run(
         "gh",
         &[
             "release",
             "create",
-            &tag,
+            tag,
             "--title",
             &format!("{} {version}", cfg.name),
             "--notes",
-            &notes,
+            notes,
         ],
         &cfg.root,
     )?;
     println!("tagged and released {tag}");
-    jsdelivr::refresh(&cfg.root, &tag, &version, &cfg.jsdelivr);
+    jsdelivr::refresh(&cfg.root, tag, version, &cfg.jsdelivr);
     Ok(())
 }
 

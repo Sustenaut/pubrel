@@ -16,14 +16,25 @@
 # Nothing here signs: a release is signed when its package publet is
 # published, locally.
 #
+# Two jobs: `release` for a pull request or a merge queue, which may only
+# read, since the crate it checks builds there, build scripts and all; and
+# `tag` for a push to main, which may write. The caller's job must allow
+# what `tag` asks for (contents: write, id-token: write), or GitHub starts
+# nothing at all.
+#
 # A main branch whose tags a ruleset protects needs a pusher the ruleset
 # lets through, and an organization cannot name GitHub Actions as a
-# bypass actor. Pass a release GitHub App (contents: write) as
-# RELEASE_APP_CLIENT_ID and RELEASE_APP_KEY, name the app as the ruleset's bypass
-# actor, and the tag step pushes the tag and creates the release as the
-# app. Without them it uses the workflow's own token, as before. Only a
-# push to main mints the app's token: pull request and merge queue runs
-# never tag.
+# bypass actor. Name a release GitHub App (contents: write) as the
+# ruleset's bypass actor, and give `tag` a token of it in one of two ways:
+#
+# - engine: a service that holds the App's key. `tag` shows it the run's own
+#   OIDC token and is given a token for this repository alone. It is asked
+#   only when something is due to be tagged, so a service that is down stops
+#   releases and no other merge. app-environment names the environment that
+#   holds the key for that day.
+# - RELEASE_APP_CLIENT_ID and RELEASE_APP_KEY: the key itself, as secrets.
+#
+# With neither it uses the workflow's own token.
 name: release
 
 on:
@@ -45,6 +56,14 @@ on:
         description: The runner label the job runs on, such as a self-hosted runner scale set; GitHub's ubuntu-latest by default. A runner without Rust gets the stable toolchain first.
         type: string
         default: ubuntu-latest
+      engine:
+        description: The address of a service that gives this run a token of the release GitHub App (POST /release-tokens), which is the OIDC token's audience too. Empty asks none.
+        type: string
+        default: ''
+      app-environment:
+        description: The environment that holds RELEASE_APP_KEY for when the engine gives no token. Let only main into it. Empty names none.
+        type: string
+        default: ''
     secrets:
       RELEASE_APP_CLIENT_ID:
         description: The release GitHub App's client id. With RELEASE_APP_KEY, main tags and releases as the app.
@@ -54,49 +73,39 @@ on:
         required: false
 
 jobs:
+  # Rulesets require this one (release / release).
   release:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ${{ inputs.runs-on }}
     permissions:
-      contents: write
-    env:
-      # Secrets cannot appear in a step's if, so say here whether both are set.
-      TAG_AS_APP: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.RELEASE_APP_CLIENT_ID != '' && secrets.RELEASE_APP_KEY != '' }}
+      contents: read
     steps:
-      # A token for this repository alone, that can do no more than write
-      # its contents: push the tag and create the release.
-      - name: Mint the release app's token
-        id: app
-        if: env.TAG_AS_APP == 'true'
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_KEY }}
-          repositories: ${{ github.event.repository.name }}
-          permission-contents: write
-      # The checkout keeps its token for git, so `pubrel tag`'s push goes
-      # as the app when there is one.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          token: ${{ steps.app.outputs.token || github.token }}
+          persist-credentials: false
       # GitHub's ubuntu-latest has Rust; a self-hosted runner may not.
-      - name: Is cargo here?
+      - &cargo
+        name: Is cargo here?
         id: cargo
         run: |
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           if command -v cargo >/dev/null || [ -x "$HOME/.cargo/bin/cargo" ]; then echo "found=true"; else echo "found=false"; fi >> "$GITHUB_OUTPUT"
-      - if: steps.cargo.outputs.found != 'true'
+      - &rust
+        if: steps.cargo.outputs.found != 'true'
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
       # A cache the runner can't reach (a blocked Actions billing answers with an
       # error page) only means pubrel is built again.
-      - if: inputs.pubrel-version != ''
+      - &pubrel-cache
+        if: inputs.pubrel-version != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         timeout-minutes: 5
         with:
           path: ~/.cargo/bin/pubrel
           key: pubrel-${{ inputs.pubrel-version }}-${{ runner.os }}
-      - name: Install pubrel
+      - &pubrel
+        name: Install pubrel
         run: |
           if [ -n "$INPUT_PUBREL" ]; then
             version="${INPUT_PUBREL#v}"
@@ -133,20 +142,92 @@ jobs:
       - name: Check this change against the release rules
         if: github.event_name == 'pull_request'
         run: pubrel check "origin/${{ github.base_ref }}"
-      - name: Tag and release what main publishes
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+  tag:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ${{ inputs.runs-on }}
+    environment: ${{ inputs.app-environment }}
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      # Secrets cannot appear in a step's if, so say here whether both are set.
+      HAS_KEY: ${{ secrets.RELEASE_APP_CLIENT_ID != '' && secrets.RELEASE_APP_KEY != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - *cargo
+      - *rust
+      - *pubrel-cache
+      - *pubrel
+      - name: What is due to be tagged
+        id: due
         run: |
-          if [ -n "$APP_SLUG" ]; then
-            # The tag's tagger is the app's bot account.
-            bot="$APP_SLUG[bot]"
-            id="$(gh api "users/$bot" --jq .id)"
-            git config user.name "$bot"
-            git config user.email "$id+$bot@users.noreply.github.com"
+          # A package that can't be tagged fails this too, after the others' tags are
+          # printed: those are still made, and `pubrel tag` below reports the failure.
+          if ! tags="$(pubrel tag --due)" && [ -z "$tags" ]; then exit 1; fi
+          echo "${tags:-nothing}"
+          if [ -n "$tags" ]; then echo "any=true" >> "$GITHUB_OUTPUT"; fi
+      # A deploy of the engine takes a few minutes, so an engine that does not
+      # answer is asked again for five. One that says no is asked once.
+      - name: Ask the engine for the release app's token
+        id: engine
+        if: steps.due.outputs.any == 'true' && inputs.engine != ''
+        run: |
+          said="no answer"
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            if [ "$attempt" != 1 ]; then sleep "$PAUSE"; fi
+            identity="$(printf 'header = "Authorization: bearer %s"\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              | curl -sS --max-time 20 --config - "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$ENGINE" | jq -r '.value // ""')" || identity=""
+            if [ -z "$identity" ]; then said="GitHub gave no OIDC token"; continue; fi
+            echo "::add-mask::$identity"
+            answer="$(printf 'header = "Authorization: Bearer %s"\n' "$identity" \
+              | curl -sS --max-time 30 --config - -X POST -w '\n%{http_code}' "$ENGINE/release-tokens")" || { said="no answer"; continue; }
+            status="${answer##*$'\n'}"
+            body="${answer%$'\n'*}"
+            if [ "$status" = 201 ]; then
+              token="$(jq -r '.token // ""' <<<"$body")"
+              if [ -z "$token" ]; then said="an answer without a token"; break; fi
+              echo "::add-mask::$token"
+              echo "token=$token" >> "$GITHUB_OUTPUT"
+              echo "The engine gave this run a token for this repository."
+              exit 0
+            fi
+            said="HTTP $status, $(jq -r '.refused // "no reason"' <<<"$body" 2>/dev/null || echo "no reason")"
+            echo "attempt $attempt: $said"
+            case "$status" in 4*) break ;; esac
+          done
+          if [ "$HAS_KEY" = true ]; then
+            echo "::warning title=The engine gave no token::$said. Tagging with the release app's own key."
           else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            echo "::error title=The engine gave no token::$said. Nothing is tagged. Run this job again once the engine gives one."
+            exit 1
           fi
-          pubrel tag
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
-          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          ENGINE: ${{ inputs.engine }}
+          ATTEMPTS: '11'
+          PAUSE: '30'
+      # A token for this repository alone, that can do no more than write
+      # its contents. The action ends it when the job does.
+      - name: Mint the release app's token from its key
+        id: app
+        if: steps.due.outputs.any == 'true' && steps.engine.outputs.token == '' && env.HAS_KEY == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+      # pubrel tags through GitHub's API, so the tag's tagger is the token's owner.
+      - name: Tag and release what main publishes
+        if: steps.due.outputs.any == 'true'
+        run: pubrel tag
+        env:
+          GH_TOKEN: ${{ steps.engine.outputs.token || steps.app.outputs.token || github.token }}
+      - name: End the engine's token
+        if: always() && steps.engine.outputs.token != ''
+        run: gh api -X DELETE installation/token --silent || echo "::warning::The release app's token could not be ended; it ends by itself within the hour."
+        env:
+          GH_TOKEN: ${{ steps.engine.outputs.token }}

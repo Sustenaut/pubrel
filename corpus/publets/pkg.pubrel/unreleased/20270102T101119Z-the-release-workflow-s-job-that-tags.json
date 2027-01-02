@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "The release workflow's job that tags asks for `id-token: write`, so a caller allows `id-token: write` beside `contents: write`, or GitHub starts nothing. `pubrules sync` writes it"
+}
