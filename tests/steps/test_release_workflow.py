@@ -16,7 +16,8 @@ from pubtest.steps.standins import standins
 scenarios("../features/release-workflow.feature")
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "release.yml"
-STEP = "Ask the engine for the release app's token"
+ASK = "Ask the engine for the release app's token"
+DUE = "What is due to be tagged"
 OIDC = "https://github.test/oidc?v=1"
 
 
@@ -88,11 +89,30 @@ def has_key(monkeypatch) -> None:
     monkeypatch.setenv("HAS_KEY", "true")
 
 
+@given(parsers.re(r'`pubrel tag --due` prints "(?P<tags>[^"]*)" and exits (?P<code>\d)'))
+def due_prints(engine: Engine, tags: str, code: str) -> None:
+    engine.standins.add("pubrel", out=f"{tags}\n" if tags else "", code=int(code))
+
+
+def run_step(ctx, engine: Engine, step: str) -> None:
+    engine.install()
+    (engine.directory / "step.sh").write_text(script(step))
+    run_command(ctx, "bash -e step.sh", None)
+
+
 @when("the workflow asks for the token")
 def workflow_asks(pubtest_ctx, engine: Engine) -> None:
-    engine.install()
-    (engine.directory / "step.sh").write_text(script(STEP))
-    run_command(pubtest_ctx, "bash -e step.sh", None)
+    run_step(pubtest_ctx, engine, ASK)
+
+
+@when("the workflow looks what is due")
+def workflow_looks(pubtest_ctx, engine: Engine) -> None:
+    run_step(pubtest_ctx, engine, DUE)
+
+
+@then(parsers.parse('the step has the output "{name}" as "{value}"'))
+def has_output(engine: Engine, name: str, value: str) -> None:
+    output_is(engine, name, value)
 
 
 @then(parsers.parse('the step\'s output "{name}" is "{value}"'))

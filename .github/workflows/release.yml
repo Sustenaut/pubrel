@@ -83,6 +83,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       # GitHub's ubuntu-latest has Rust; a self-hosted runner may not.
       - &cargo
         name: Is cargo here?
@@ -164,7 +165,9 @@ jobs:
       - name: What is due to be tagged
         id: due
         run: |
-          tags="$(pubrel tag --due)"
+          # A package that can't be tagged fails this too, after the others' tags are
+          # printed: those are still made, and `pubrel tag` below reports the failure.
+          if ! tags="$(pubrel tag --due)" && [ -z "$tags" ]; then exit 1; fi
           echo "${tags:-nothing}"
           if [ -n "$tags" ]; then echo "any=true" >> "$GITHUB_OUTPUT"; fi
       # A deploy of the engine takes a few minutes, so an engine that does not

@@ -80,6 +80,22 @@ Feature: The release workflow gets the release app's token from an engine
         | 503    | no-release-key           |
         | 403    | not-a-release-repository |
 
+  @rule:pubrel.ci.due
+  Rule: A tag is made for each package that can have one, though another package cannot
+
+    Scenario Outline: What is due decides whether a token is asked for
+      Given `pubrel tag --due` prints "<tags>" and exits <code>
+      When the workflow looks what is due
+      Then it <ends>
+      And the step has <output>
+
+      Examples:
+        | tags   | code | ends     | output                    |
+        | v0.1.0 | 0    | succeeds | the output "any" as "true" |
+        | v0.1.0 | 1    | succeeds | the output "any" as "true" |
+        |        | 0    | succeeds | no output                 |
+        |        | 1    | fails    | no output                 |
+
   @rule:pubrel.ci.two-jobs
   Rule: The job a pull request runs may only read
 
