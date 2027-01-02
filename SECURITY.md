@@ -123,7 +123,8 @@ holds no secret. Once a member of package-release-squad approves the
 `release-pubrel` environment, the convergence engine checks the approver
 and the release is cut and signed with that approver's key. It is cut in a
 Job of the engine's own or in the workflow's approved job. In the second case
-the engine signs each object itself, so the key never reaches the runner, and
+the key never reaches the runner. The job is given a token for that one
+release, and with it the engine signs what the job asks it to sign. The engine
 checks the finished commit before it pushes it.
 A labelled pull request that records no change gets a comment saying there
 is nothing to release, and no approval is asked for.
@@ -133,9 +134,10 @@ Either way, `check` and `tag` verify the release as above.
 published, and takes only a tag whose commit is on `main`. It attaches the
 packaged `.crate`, then uploads it to crates.io by trusted publishing, so no
 registry token is stored. It fails if crates.io's checksum is not the attached
-file's. It also attaches a static Linux binary (`x86_64-unknown-linux-musl`)
-with its SHA-256 and a build provenance attestation, which
-`gh attestation verify FILE --repo Sustenaut/pubrel` checks.
+file's. It also attaches an archive of a static Linux binary
+(`x86_64-unknown-linux-musl`), with the archive's SHA-256 and a build provenance
+attestation of the archive. `gh attestation verify ARCHIVE --repo
+Sustenaut/pubrel` checks the archive, not the binary unpacked from it.
 
 **In the package:** [`SUPPLY-CHAIN.md`](SUPPLY-CHAIN.md) lists every crate
 pubrel builds, for any target, whether it runs code at build time, and how
