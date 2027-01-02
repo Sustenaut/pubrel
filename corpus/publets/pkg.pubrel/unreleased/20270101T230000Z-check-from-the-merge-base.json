@@ -1,1 +1,0 @@
-{"category": "fixed", "change": "`pubrel check` compares a branch with where it left main, so a release merged since no longer fails it with an object that is \"not in corpus/objects\". It also no longer takes a change that main has since released for one the branch recorded"}
