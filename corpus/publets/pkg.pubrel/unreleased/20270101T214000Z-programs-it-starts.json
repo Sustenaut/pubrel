@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "The manifest names the programs of ours pubrel starts, `pub` and `pubdep`, so a release of one that changes what it says to pubrel comes first. The README says that pubdep follows the definitions behind a proof"
+}

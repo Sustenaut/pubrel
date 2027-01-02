@@ -599,9 +599,10 @@ yourself with `pubrel add`.
   without `--links`: "Proved of a model in Lean: `rate_kept`", or "Checked in
   a Quint model: ...", each with what the rule assumes. Neither is about the code
   itself, which its scenarios run. The question says when one states something
-  else than it did, or no longer holds the rule. Whether that is less is for a
-  person to read, and what a definition behind it says isn't followed. This, and
-  leaving out comments, needs pubdep 0.3.0, and naming a lost proof 0.3.1.
+  else than it did, or no longer holds the rule. What the definitions behind it
+  say counts as what it states. Whether that is less is for a person to read.
+  This, and leaving out comments, needs pubdep 0.3.0, naming a lost proof 0.3.1,
+  and following the definitions 0.4.0.
 - **`--write`** records the calculated changes, and notes in each file what it
   was calculated from. Run again, it replaces or deletes only those of this
   branch that nobody has edited.
@@ -689,7 +690,7 @@ pubrel builds on these rather than reimplementing them:
 | Crate | Version | What pubrel uses it for |
 |---|---|---|
 | [cargo-semver-checks](https://crates.io/crates/cargo-semver-checks) | 0.51.0 | Run as a tool, to compare a crate's API with its last release. |
-| [`publet-core`](https://crates.io/crates/publet-core) | 0.3.0 | Canonical CBOR, content identifiers and signatures (ML-DSA-87, and legacy Ed25519), to read the package publet back and verify its signatures. |
+| [`publet-core`](https://crates.io/crates/publet-core) | 0.3.1 | Canonical CBOR, content identifiers and signatures (ML-DSA-87, and legacy Ed25519), to read the package publet back and verify its signatures. |
 | [`semver`](https://crates.io/crates/semver) | 1 | Versions, and the range of `pub` releases it drives. |
 | [`toml_edit`](https://crates.io/crates/toml_edit) | 0.22 | Setting a manifest's version, keeping its comments and layout. 0.25.21 is out (crates.io, 2026-12-16); pubrel stays on 0.22 until the crates 0.25 brings in (`toml_parser`, `toml_writer`, `winnow` 1) are vetted. |
 | [`serde_json`](https://crates.io/crates/serde_json) | 1 | `release.json`, the unreleased changes and the corpus lock. |
