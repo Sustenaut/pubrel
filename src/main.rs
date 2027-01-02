@@ -23,6 +23,8 @@ mod ready;
 mod record;
 mod security;
 mod unfinished;
+#[cfg(test)]
+mod vectors;
 mod version;
 mod withdraw;
 
@@ -502,11 +504,11 @@ fn check(base: &str) -> Result<(), String> {
         .first()
         .map(|c| c.root.clone())
         .ok_or("release.json lists no package")?;
-    let changed = run(
-        "git",
-        &["diff", "--name-only", &format!("{base}...HEAD")],
-        &root,
-    )?;
+    // What this branch changes is told from where it left the base, which a
+    // release may have moved since. A release is held to the base as it is.
+    let start = run("git", &["merge-base", base, "HEAD"], &root)?;
+    let start = start.trim();
+    let changed = run("git", &["diff", "--name-only", start, "HEAD"], &root)?;
     let several = all.len() > 1;
     let who = |cfg: &Config| {
         if several {
@@ -521,11 +523,12 @@ fn check(base: &str) -> Result<(), String> {
     // sign it, whose approval it needs and which checks it records come
     // from release.json, so it must be the base's: a release cannot loosen
     // the rules it is checked by.
-    if all.iter().any(|cfg| releases_here(cfg, base)) {
+    let releasing: Vec<&Config> = all.iter().filter(|c| releases_here(c, start)).collect();
+    if !releasing.is_empty() {
         same_release_json(&root, base)?;
     }
     let mut released = Vec::new();
-    for cfg in &all {
+    for cfg in releasing {
         if let Some(published) = check_release(cfg, base)? {
             released.push(format!(
                 "{}release {published}: the bump its changes require, and published",
@@ -548,7 +551,7 @@ fn check(base: &str) -> Result<(), String> {
         let code: Vec<&str> = changed.lines().filter(|p| cfg.owns(p)).collect();
         let rel = cfg.unreleased_rel();
         let after = unreleased(cfg)?;
-        let added = recorded_since(cfg, base)?;
+        let added = recorded_since(cfg, start)?;
         if !code.is_empty() && added == 0 {
             let flag = if several {
                 format!(" --package {}", cfg.name)
@@ -577,11 +580,11 @@ fn check(base: &str) -> Result<(), String> {
     }
 }
 
-/// Whether this branch changes `cfg`'s published identity from `base`'s:
-/// whether it is a release of `cfg`.
-fn releases_here(cfg: &Config, base: &str) -> bool {
+/// Whether this branch changes `cfg`'s published identity from the one at
+/// `start`, where it left its base: whether it is a release of `cfg`.
+fn releases_here(cfg: &Config, start: &str) -> bool {
     let slug = format!("{}#identity", cfg.package);
-    record::locked(at(cfg, base, &cfg.lock_rel()).as_deref(), &slug)
+    record::locked(at(cfg, start, &cfg.lock_rel()).as_deref(), &slug)
         != record::locked(lock_text(cfg).as_deref(), &slug)
 }
 
@@ -615,17 +618,17 @@ fn fragment_names_at(cfg: &Config, rev: &str) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// How many changes this branch records that `base` does not: a file of
-/// the unreleased directory `base` lacks, or a row of the pubrel 0.5
-/// `unreleased.json` it lacks.
-fn recorded_since(cfg: &Config, base: &str) -> Result<usize, String> {
-    let before = fragment_names_at(cfg, base)?;
+/// How many changes this branch records that `start`, where it left its
+/// base, does not: a file of the unreleased directory `start` lacks, or a
+/// row of the pubrel 0.5 `unreleased.json` it lacks.
+fn recorded_since(cfg: &Config, start: &str) -> Result<usize, String> {
+    let before = fragment_names_at(cfg, start)?;
     let files = fragment_names(cfg)?
         .iter()
         .filter(|n| !before.contains(n))
         .count();
     let rel = cfg.legacy_rel();
-    let old = record::changes(at(cfg, base, &rel).as_deref())?;
+    let old = record::changes(at(cfg, start, &rel).as_deref())?;
     let legacy = cfg.root.join(&rel);
     let rows = record::changes(std::fs::read_to_string(legacy).ok().as_deref())?
         .iter()

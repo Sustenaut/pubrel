@@ -1,0 +1,227 @@
+{
+  "description": "What the files pubrel reads say: manifests, change files, corpus.lock and signed objects.",
+  "manifests": [
+    {
+      "kind": "cargo-package",
+      "name": "a plain table",
+      "source": "Python's tomllib",
+      "text": "[package]\nname = \"a\"\nversion = \"1.2.3\"\n",
+      "version": "1.2.3"
+    },
+    {
+      "kind": "cargo-package",
+      "name": "a dependency's version comes first",
+      "source": "Python's tomllib",
+      "text": "[dependencies.b]\nversion = \"9.9.9\"\n\n[package]\nname = \"a\"\nversion = \"0.3.1\" # the release\n",
+      "version": "0.3.1"
+    },
+    {
+      "kind": "cargo-package",
+      "name": "an inline table",
+      "source": "Python's tomllib",
+      "text": "package = { name = \"a\", version = \"0.4.0\" }\n",
+      "version": "0.4.0"
+    },
+    {
+      "kind": "cargo-package",
+      "name": "dotted keys",
+      "source": "Python's tomllib",
+      "text": "package.name = \"a\"\npackage.\"version\" = '2.0.10'\n",
+      "version": "2.0.10"
+    },
+    {
+      "kind": "cargo-package",
+      "name": "escapes in a basic string",
+      "source": "Python's tomllib",
+      "text": "[package]\nversion = \"\\u0031.2.\\U00000033\"\n",
+      "version": "1.2.3"
+    },
+    {
+      "kind": "cargo-package",
+      "name": "a commented-out version above",
+      "source": "Python's tomllib",
+      "text": "[package]\n# version = \"9.9.9\"\nversion = \"1.0.0\"\n",
+      "version": "1.0.0"
+    },
+    {
+      "kind": "cargo-package",
+      "name": "version in a multi-line string",
+      "source": "Python's tomllib",
+      "text": "[package]\ndescription = \"\"\"\nversion = \"9.9.9\"\n\"\"\"\nversion = \"1.0.1\"\n",
+      "version": "1.0.1"
+    },
+    {
+      "kind": "cargo-package",
+      "name": "no version",
+      "source": "Python's tomllib",
+      "text": "[package]\nname = \"a\"\n",
+      "version": null
+    },
+    {
+      "kind": "cargo-package",
+      "name": "a number, not a string",
+      "source": "Python's tomllib",
+      "text": "[package]\nversion = 1.2\n",
+      "version": null
+    },
+    {
+      "kind": "cargo-package",
+      "name": "inherited from the workspace",
+      "source": "Python's tomllib",
+      "text": "[package]\nversion.workspace = true\n",
+      "version": null
+    },
+    {
+      "kind": "cargo-package",
+      "name": "the key twice",
+      "source": "Python's tomllib",
+      "text": "[package]\nversion = \"1.0.0\"\nversion = \"1.0.1\"\n",
+      "version": null
+    },
+    {
+      "kind": "cargo-workspace",
+      "name": "the workspace's, not the package's",
+      "source": "Python's tomllib",
+      "text": "[package]\nversion = \"9.9.9\"\n\n[workspace.package]\nversion = \"0.6.2\"\n",
+      "version": "0.6.2"
+    },
+    {
+      "kind": "pyproject",
+      "name": "the project's, not a tool's",
+      "source": "Python's tomllib",
+      "text": "[tool.x]\nversion = \"9.9.9\"\n\n[project]\nname = \"a\"\nversion = \"0.86.0\"\n",
+      "version": "0.86.0"
+    },
+    {
+      "kind": "pyproject",
+      "name": "dynamic",
+      "source": "Python's tomllib",
+      "text": "[project]\nname = \"a\"\ndynamic = [\"version\"]\n",
+      "version": null
+    },
+    {
+      "kind": "npm",
+      "name": "top level, after a nested one",
+      "source": "Python's json",
+      "text": "{\"engines\": {\"version\": \"9.9.9\"}, \"name\": \"a\", \"version\": \"3.1.4\"}\n",
+      "version": "3.1.4"
+    },
+    {
+      "kind": "npm",
+      "name": "escapes in a string",
+      "source": "Python's json",
+      "text": "{\"version\": \"\\u0031.2.3\"}\n",
+      "version": "1.2.3"
+    },
+    {
+      "kind": "npm",
+      "name": "nested only",
+      "source": "Python's json",
+      "text": "{\"config\": {\"version\": \"1.0.0\"}}\n",
+      "version": null
+    },
+    {
+      "kind": "npm",
+      "name": "a trailing comma",
+      "source": "Python's json",
+      "text": "{\"version\": \"1.0.0\",}\n",
+      "version": null
+    }
+  ],
+  "changes": [
+    {
+      "source": "Python's json",
+      "text": "{\"category\": \"fixed\", \"change\": \"A tab\\tand a \\\"quote\\\"\"}",
+      "category": "fixed",
+      "change": "A tab\tand a \"quote\""
+    },
+    {
+      "source": "Python's json",
+      "text": "{\n  \"change\": \"\\u00e9 and \\ud83d\\ude80\",\n  \"category\": \"added\"\n}\n",
+      "category": "added",
+      "change": "é and 🚀"
+    },
+    {
+      "source": "Python's json",
+      "text": "{\"category\": \"security\", \"change\": \"x\", \"calculated\": {\"category\": \"internal\", \"change\": \"y\"}}",
+      "category": "security",
+      "change": "x"
+    },
+    {
+      "source": "Python's json",
+      "text": "{\"category\": \"fixed\", \"change\": \"first\", \"change\": \"last\"}",
+      "category": "fixed",
+      "change": "last"
+    }
+  ],
+  "locks": [
+    {
+      "source": "Python's json",
+      "text": "{\"publets\": [{\"slug\": \"pkg.a\", \"cid\": \"pub:sha2-256:aa\"}, {\"slug\": \"pkg.a#identity\", \"cid\": \"pub:sha2-256:bb\"}]}",
+      "cids": {
+        "pkg.a": "pub:sha2-256:aa",
+        "pkg.a#identity": "pub:sha2-256:bb",
+        "pkg": null,
+        "pkg.b": null
+      }
+    },
+    {
+      "source": "Python's json",
+      "text": "{\"publets\": [{\"cid\": \"pub:sha2-384:cc\", \"deps\": [\"pkg.b\"], \"slug\": \"pkg.\\u0061\"}], \"corpus\": {\"cid\": \"no\"}}",
+      "cids": {
+        "pkg.a": "pub:sha2-384:cc",
+        "pkg.b": null
+      }
+    }
+  ],
+  "objects": [
+    {
+      "name": "a claim",
+      "source": "RFC 8949 Section 4.2.1, over the object shape of publet's specification, Section 4",
+      "hex": "a566617574686f7278417075623a736861322d3235363a6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616164626f6479a265636c61737368617263686976616c67636f6e74656e74781a70756272656c20302e312e30207761732072656c65617365642e676372656174656474323032362d31302d30355430303a30303a30305a63707562613164747970656b636c61696d2e70726f7365",
+      "kind": "claim.prose",
+      "purpose": null,
+      "content": "pubrel 0.1.0 was released."
+    },
+    {
+      "name": "a claim longer than 255 bytes",
+      "source": "RFC 8949 Section 4.2.1, over the object shape of publet's specification, Section 4",
+      "hex": "a566617574686f7278417075623a736861322d3235363a6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616164626f6479a167636f6e74656e74790190c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9676372656174656474323032362d31302d30355430303a30303a30305a63707562613164747970656b636c61696d2e70726f7365",
+      "kind": "claim.prose",
+      "purpose": null,
+      "content": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    },
+    {
+      "name": "a claim with no content",
+      "source": "RFC 8949 Section 4.2.1, over the object shape of publet's specification, Section 4",
+      "hex": "a566617574686f7278417075623a736861322d3235363a6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616164626f6479a165636c61737368617263686976616c676372656174656474323032362d31302d30355430303a30303a30305a63707562613164747970656b636c61696d2e70726f7365",
+      "kind": "claim.prose",
+      "purpose": null,
+      "content": null
+    },
+    {
+      "name": "a relation that has a content",
+      "source": "RFC 8949 Section 4.2.1, over the object shape of publet's specification, Section 4",
+      "hex": "a566617574686f7278417075623a736861322d3235363a6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616164626f6479a167636f6e74656e74706e6f20636c61696d27732070726f7365676372656174656474323032362d31302d30355430303a30303a30305a63707562613164747970656e636c61696d2e72656c6174696f6e",
+      "kind": "claim.relation",
+      "purpose": null,
+      "content": null
+    },
+    {
+      "name": "a signature",
+      "source": "RFC 8949 Section 4.2.1, over the object shape of publet's specification, Section 4",
+      "hex": "a566617574686f7278417075623a736861322d3235363a6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616164626f6479a463616c67676564323535313967707572706f736568617574686f7265646674617267657478417075623a736861322d3235363a616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616576616c7565584000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000676372656174656474323032362d31302d30355430303a30303a30305a637075626131647479706563736967",
+      "kind": "sig",
+      "purpose": "authored",
+      "content": null
+    },
+    {
+      "name": "cut short",
+      "source": "RFC 8949 Section 4.2.1, over the object shape of publet's specification, Section 4",
+      "hex": "a566617574686f7278417075623a736861322d3235363a6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616164626f6479a463616c67676564323535313967707572706f736568617574686f7265646674617267657478417075623a736861322d3235363a616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616576616c7565584000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000676372656174656474323032362d31302d30355430303a30303a30305a6370756261316474797065637369",
+      "kind": null,
+      "purpose": null,
+      "content": null
+    }
+  ]
+}

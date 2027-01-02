@@ -121,6 +121,19 @@ def branch_released(pkg, category: str, change: str):
     pkg.cut()
 
 
+@when(parsers.parse('main releases "{category}" "{change}" meanwhile'))
+def main_releases(pkg, category: str, change: str):
+    """Release on main, which the branch checked out does not have."""
+    branch = pkg.git("rev-parse", "--abbrev-ref", "HEAD").strip()
+    pkg.git("checkout", "-q", "main")
+    pkg.add(category, change)
+    pkg.commit("record a change on main")
+    pkg.git("push", "-q", "origin", "main")
+    pkg.release()
+    pkg.git("fetch", "-q", "origin")
+    pkg.git("checkout", "-q", branch)
+
+
 @when(parsers.parse('the branch\'s manifest is set to "{version}"'))
 def set_manifest(pkg, version: str):
     path = pkg.root / pkg.manifest
