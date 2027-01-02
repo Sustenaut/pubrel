@@ -1,0 +1,1 @@
+{"category": "fixed", "change": "`pubrel check` refuses a release whose CHANGELOG.md is not what its signed record gives. Before, nothing compared the two, so an edited changelog passed"}

@@ -69,7 +69,7 @@ deletes it. Reading it will be dropped in a later release.
 | `propose BASE [--links] [--write] [--json]` | Works out the changes to record from what the branch moved, and asks about what the code can't say. `--write` records the ones it is sure of. See [Calculated changes](#calculated-changes). |
 | `summary [TEXT...]` | Sets the next release's summary, in `unreleased/summary.md`. With no text, prints it. |
 | `next` | Prints the version the unreleased changes imply. |
-| `check BASE` | For CI on a pull request: a change to a `code` path must add a file to `unreleased/`. A release must be exactly the bump its changes require, published, and signed by a key `release.json` trusts (`key`, or one of `keys`) when it names any. The release it checks is the release record the corpus lock names, never another record of the same version that the branch adds. |
+| `check BASE` | For CI on a pull request: a change to a `code` path must add a file to `unreleased/`. A release must be exactly the bump its changes require, published, and signed by a key `release.json` trusts (`key`, or one of `keys`) when it names any, and its changelog must be what the package publet gives. The release it checks is the release record the corpus lock names, never another record of the same version that the branch adds. |
 | `prepare [--no-pr]` | Cuts a release from `origin/main` in a worktree of its own, never editing this checkout: claims its `release/` branch on `origin` (a claim commit naming a random token, pid and time), works in `.git/pubrel/`, publishes the package publet, commits there, and opens a pull request. `--no-pr` stops after the commit and claims nothing. See [Where a prepare works](#where-a-prepare-works-and-one-that-does-not-finish). |
 | `prepare --all [--no-pr]` | Cuts one release of every package with unreleased changes, in one pull request, in dependency order. See [Releasing several packages at once](#releasing-several-packages-at-once). |
 | `prepare ... --approved-by LOGIN --approval URL --approved-plan SHA256 --approved-sha COMMIT` | Cuts a release in CI only if `origin/main` plans what was approved, and records who approved it, where, which plan and from which commit in its signed `security` claim. `PUBREL_APPROVED_BY`, `PUBREL_APPROVAL`, `PUBREL_APPROVED_PLAN` and `PUBREL_APPROVED_SHA` stand in for the flags. A release cut without them records no approval. See [Approval](#approval). |
@@ -420,7 +420,8 @@ beside them:
 `pubrel prepare` runs every check before it changes anything, and cuts no
 release if one fails. Each check and fact runs with the release it is
 checking in its environment, `PUBREL_PACKAGE` (the package's name) and
-`PUBREL_VERSION`, so a check can judge that release: `pubrules audit --check`
+`PUBREL_VERSION`, and without what the release is signed with (`PUB_SIGNER`
+and the `RELEASE_TOKEN` it uses). So a check can judge that release: `pubrules audit --check`
 finds the quality audit report for it this way. When that report is
 missing, `prepare` names `pubrules audit prepare --package NAME` as the next
 step. It records what ran in a `security` claim in the
