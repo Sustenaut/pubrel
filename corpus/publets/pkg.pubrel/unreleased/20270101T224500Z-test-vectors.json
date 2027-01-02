@@ -1,1 +1,0 @@
-{"category": "internal", "change": "The version arithmetic, and how pubrel reads manifests, change files, corpus.lock and signed objects, are tested against vectors that `tools/vectors/generate.py` makes from Semantic Versioning, Cargo's caret rule, Python's own readers and RFC 8949"}
