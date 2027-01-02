@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrel tag --due` prints the tags `pubrel tag` would make, and fails where it would"
+}

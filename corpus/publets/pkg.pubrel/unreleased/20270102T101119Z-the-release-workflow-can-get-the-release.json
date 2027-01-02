@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "The release workflow can get the release app's token from an engine that holds its key (`engine`), so no repository needs it. `app-environment` names an environment that holds the key for when the engine gives none"
+}

@@ -619,8 +619,14 @@ Every package calls the same workflow:
 release:
   uses: Sustenaut/pubrel/.github/workflows/release.yml@vX.Y.Z
   with: { pubrel-version: vX.Y.Z }   # add semver-checks-version: 0.51.0 for API checks
-  permissions: { contents: write }
+  permissions: { contents: write, id-token: write }
 ```
+
+It has two jobs. `release` runs on a pull request and in a merge queue, and
+may only read: the crate it checks is built there, build scripts and all.
+`tag` runs on a push to main, and may write. The caller allows both rights
+either way, because GitHub starts nothing where a called workflow's job asks
+for more than its caller allows.
 
 On a pull request it runs `pubrel check`. On main it runs `pubrel tag`,
 which tags a published version and creates the GitHub release, for every
@@ -637,24 +643,48 @@ and a cache it can't reach only means pubrel is built again.
 
 A repository whose tags a ruleset protects needs a pusher the ruleset lets
 through, and an organization cannot name GitHub Actions as a bypass actor.
-Create a GitHub App with contents write, install it on the repository,
-name it as the tag ruleset's bypass actor, and pass it to the workflow:
+Create a GitHub App with contents write, install it on the repository, and
+name it as the tag ruleset's bypass actor. The workflow gets a token of the
+app, for that repository alone, in one of two ways.
+
+**From an engine that holds the app's key**, so that no repository does:
+
+```yaml
+release:
+  uses: Sustenaut/pubrel/.github/workflows/release.yml@vX.Y.Z
+  with: { pubrel-version: vX.Y.Z, engine: https://engine.example }
+  permissions: { contents: write, id-token: write }
+```
+
+On a push to main the workflow runs `pubrel tag --due`, which prints each tag
+main publishes that is not there yet. If there is one, it sends the run's own
+OIDC token (its audience is the engine's address) to `POST
+ENGINE/release-tokens`. The engine answers 201 with `{"token": ...}`, or
+`{"refused": "why"}`. A refusal (4xx) ends the job. No answer, or a 5xx, is
+asked again for five minutes, as the engine may be being deployed. Where
+nothing is due the engine isn't asked, so one that is down stops releases and
+no other merge. The token is ended when the job is.
+
+A repository the engine itself is built with needs a way round it. Keep the
+key in an environment that only main may enter, name it as `app-environment`,
+and pass the two secrets below as well: GitHub gives a called workflow its
+environment's secret only where the caller names it. The key is then used,
+with a warning, when the engine gives no token.
+
+**From the key itself**, as secrets:
 
 ```yaml
 release:
   uses: Sustenaut/pubrel/.github/workflows/release.yml@vX.Y.Z
   with: { pubrel-version: vX.Y.Z }
-  permissions: { contents: write }
+  permissions: { contents: write, id-token: write }
   secrets:
     RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
     RELEASE_APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
 ```
 
-On a push to main the workflow then mints a token for that repository
-alone, with contents write and nothing else, and `pubrel tag` pushes the
-tag and creates the release as the app. Without the two secrets it uses
-the workflow's own token, as before. Pull request and merge queue runs
-never mint the token or tag.
+With neither it uses the workflow's own token. Pull request and merge queue
+runs never get the app's token, and never tag.
 
 ## Why pubrel
 

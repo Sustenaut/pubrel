@@ -21,7 +21,8 @@
       "plugin": "github.actions-oidc",
       "paths": [
         ".github/workflows/ci.yml",
-        ".github/workflows/crates.yml"
+        ".github/workflows/crates.yml",
+        ".github/workflows/release.yml"
       ],
       "mode": "required"
     },

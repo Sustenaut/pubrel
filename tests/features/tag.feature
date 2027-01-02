@@ -30,6 +30,42 @@ Feature: CI tags what was published, and only that
       And it prints "not a published release"
       And no tag exists
 
+  @rule:pubrel.tag-due
+  Rule: What is due to be tagged can be asked without tagging it, and fails where tagging would
+
+    Scenario: A published release without its tag is due
+      Given a cargo package released at version "0.1.0"
+      When I run "pubrel tag --due"
+      Then it succeeds
+      And it prints:
+        """
+        v0.1.0
+        """
+      And no tag exists
+      And "gh" was not run
+
+    Scenario: A release that is tagged is not due
+      Given a cargo package released at version "0.1.0"
+      And the tag "v0.1.0" already exists
+      When I run "pubrel tag --due"
+      Then it succeeds
+      And stdout is empty
+
+    Scenario: An unpublished version is not due
+      Given a released-never cargo package at version "0.1.0"
+      When I run "pubrel tag --due"
+      Then it succeeds
+      And stdout is empty
+
+    Scenario: What tagging would refuse is not said to be due
+      Given a cargo package released at version "0.1.0"
+      And main moved on since the release, changing a workflow file
+      And this checkout holds main's head alone
+      When I run "pubrel tag --due"
+      Then it fails
+      And stderr mentions "fetch-depth: 0"
+      And stdout is empty
+
   @rule:pubrel.tag-commit
   Rule: The tag is at the commit that released the version, or is not made
 
