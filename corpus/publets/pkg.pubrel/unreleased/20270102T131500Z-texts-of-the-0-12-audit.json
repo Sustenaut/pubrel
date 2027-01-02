@@ -1,0 +1,1 @@
+{"category": "fixed", "change": "`pubrel --help` says that `check` holds a release to its changelog too, and the refusal of a tool missing from .venv names facts beside checks. The README lists what a check or fact is given, and SECURITY.md says how a release reaches crates.io and its attested binary"}

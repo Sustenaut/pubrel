@@ -419,10 +419,10 @@ beside them:
 
 `pubrel prepare` runs every check before it changes anything, and cuts no
 release if one fails. Each check and fact runs with the release it is
-checking in its environment, `PUBREL_PACKAGE` (the package's name) and
-`PUBREL_VERSION`, and without what the release is signed with (`PUB_SIGNER`
-and the `RELEASE_TOKEN` it uses). So a check can judge that release: `pubrules audit --check`
-finds the quality audit report for it this way. When that report is
+checking in its environment: `PUBREL_PACKAGE` (the package's name) and
+`PUBREL_VERSION`. So a check can judge that release: `pubrules audit --check`
+finds the quality audit report for it this way. What the release is signed
+with, `PUB_SIGNER` and the `RELEASE_TOKEN` it uses, is taken out. When that report is
 missing, `prepare` names `pubrules audit prepare --package NAME` as the next
 step. It records what ran in a `security` claim in the
 package publet: each check's command, its tool and version, and the last
@@ -750,6 +750,9 @@ any of the following is recorded as `changed` or `removed`:
   `unreleased/` directory (one `.json` file per change, and
   `summary.md`), the claims it publishes in the package publet (which
   later versions read back), and the generated `CHANGELOG.md`.
+- **What a security check or fact is given:** `PUBREL_PACKAGE` and
+  `PUBREL_VERSION` in its environment, and neither `PUB_SIGNER` nor
+  `RELEASE_TOKEN`.
 - **The reusable workflow** `.github/workflows/release.yml`, its inputs
   and its secrets.
 
