@@ -240,7 +240,8 @@ impl Approval {
 /// The release being cut, which every check and fact is told through its
 /// environment: `PUBREL_PACKAGE` (the package's name) and
 /// `PUBREL_VERSION`. A check can then judge that release, such as `pubrules
-/// audit --check` finding its audit report.
+/// audit --check` finding its audit report. `PUB_SIGNER` and the
+/// `RELEASE_TOKEN` it uses are taken out: signing is not theirs to do.
 #[derive(Debug, Clone, Copy)]
 struct Release<'a> {
     /// The package's name, as `release.json` gives it.
@@ -255,6 +256,8 @@ fn shell(command: &str, dir: &Path, release: Release<'_>) -> Result<Output, Stri
         .current_dir(dir)
         .env("PUBREL_PACKAGE", release.package)
         .env("PUBREL_VERSION", release.version)
+        .env_remove("PUB_SIGNER")
+        .env_remove("RELEASE_TOKEN")
         .output()
         .map_err(|e| format!("cannot run `{command}`: {e}"))?;
     Ok(Output {
@@ -372,7 +375,7 @@ fn installed(dir: &Path, name: &str) -> Option<String> {
     })
 }
 
-/// Refuse to run checks with a stale `.venv`: a check that runs
+/// Refuse to run checks and read facts with a stale `.venv`: one that runs
 /// `.venv/bin/TOOL` runs whichever TOOL `make venv` last installed, which
 /// is not the one `tests/requirements.lock` pins once the pin has moved.
 /// It would judge the release with an old tool, and record that tool's
@@ -381,7 +384,8 @@ fn venv_current(declared: &Declared, dir: &Path) -> Result<(), String> {
     let commands = declared
         .checks
         .iter()
-        .flat_map(|c| std::iter::once(&c.run).chain(&c.version));
+        .flat_map(|c| std::iter::once(&c.run).chain(&c.version))
+        .chain(declared.facts.iter().map(|f| &f.run));
     let mut tools: Vec<&str> = commands
         .flat_map(|c| c.split(".venv/bin/").skip(1))
         .filter_map(|rest| rest.split(|ch: char| ch.is_whitespace()).next())
@@ -423,7 +427,7 @@ fn venv_current(declared: &Declared, dir: &Path) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// Returns a failure naming `make venv` if a check runs a tool from `.venv`
+/// Returns a failure naming `make venv` if a check or fact runs a tool from `.venv`
 /// whose installed version is not the one `tests/requirements.lock` pins,
 /// and runs nothing. Returns a failure for each check that exits non-zero,
 /// with the end of its output; one if a fact's command exits non-zero; and

@@ -66,6 +66,28 @@ Feature: A release carries a signed record of its security checks
       And stderr mentions ".venv has pubrules 0.9.1, but tests/requirements.lock pins 0.15.2: run `make venv`"
       And the manifest states "0.1.0"
 
+    Scenario: A fact is not read with a stale tool from .venv
+      Given release.json declares the security fact "built files" that runs ".venv/bin/pubrules derived --sums"
+      And tests/requirements.lock pins pubrules "0.15.2" and .venv has pubrules "0.9.1"
+      And the unreleased changes "fixed" pushed to main
+      When I run "pubrel prepare"
+      Then it fails
+      And stderr mentions ".venv has pubrules 0.9.1, but tests/requirements.lock pins 0.15.2: run `make venv`"
+      And the manifest states "0.1.0"
+
+    Scenario Outline: What a release is signed with is not given to its checks and facts
+      Given release.json declares the security fact "seen" that runs "echo saw ${<variable>:-nothing}"
+      And the unreleased changes "fixed" pushed to main
+      And the environment sets "<variable>" to "a-secret"
+      When I run "pubrel ready --json"
+      Then it succeeds
+      And the JSON it prints has "results.0.result" equal to "saw nothing"
+
+      Examples:
+        | variable      |
+        | PUB_SIGNER    |
+        | RELEASE_TOKEN |
+
   @rule:pubrel.record.one-release
   Rule: A release branch holds one release record, of the version it releases
 

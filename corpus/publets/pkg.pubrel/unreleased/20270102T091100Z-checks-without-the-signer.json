@@ -1,0 +1,1 @@
+{"category": "changed", "change": "Security checks and facts no longer see `PUB_SIGNER` or `RELEASE_TOKEN`, which a release is signed with. One that used either has to get it another way"}

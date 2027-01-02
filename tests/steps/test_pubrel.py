@@ -509,6 +509,11 @@ def venv_has(pkg, pin: str, have: str):
     pkg.git("push", "-q", "origin", "main")
 
 
+@given(parsers.parse('release.json declares the security fact "{name}" that runs "{command}"'))
+def fact_runs(pkg, name: str, command: str):
+    declare(pkg, "facts", {"name": name, "run": command})
+
+
 @given(parsers.parse('release.json declares the security fact "{name}" that prints "{value}"'))
 def fact_prints(pkg, name: str, value: str):
     declare(pkg, "facts", {"name": name, "run": f"echo '{value}'"})
